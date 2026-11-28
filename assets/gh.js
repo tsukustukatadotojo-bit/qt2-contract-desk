@@ -20,7 +20,7 @@ async function gunzip(buf){
   return await new Response(stream).text();
 }
 window.QT2_FETCH = async name => {
-  const r = await fetch('data/' + name.replace(/\.json$/, '.bin'), {cache:'no-cache'});
+  const r = await fetch('data/' + name.replace(/\.json$/, '') + '.bin', {cache:'no-cache'});
   if(!r.ok) throw new Error(name);
   return JSON.parse(await gunzip(await decryptBuf(await r.arrayBuffer())));
 };
@@ -35,7 +35,7 @@ async function fromPassword(pw){
   const k = await crypto.subtle.deriveKey({name:'PBKDF2', salt:b64d(META.salt), iterations:META.iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, true, ['decrypt']);
   const raw = b64e(await crypto.subtle.exportKey('raw', k));
   await tryKey(raw);
-  TOKEN = hex(await crypto.subtle.digest('SHA-256', te.encode('qt2-sheet:' + pw)));
+  try{ TOKEN = (await window.QT2_FETCH('cfg')).sheetToken; }catch(e){ TOKEN = hex(await crypto.subtle.digest('SHA-256', te.encode('qt2-sheet:' + pw))); }
   return raw;
 }
 function gate(){
@@ -65,6 +65,7 @@ function sheetDb(url){
     const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=list&token=' + encodeURIComponent(TOKEN), {cache:'no-store'});
     const j = await r.json();
     if(!j.ok) throw err(j.error === 'token' ? 'revoked' : 'unavailable', j.error === 'token' ? 'Mật khẩu không khớp với Google Sheet (TOKEN trong Apps Script).' : (j.error || 'Lỗi Google Sheet'));
+    window.QT2_SCRIPT_V = j.v || 1;
     cache.clear(); (j.docs || []).forEach(d => cache.set(d.path, d.data)); last = Date.now(); notify();
     if(!seeded){ seeded = true;
       if(!cache.has('config/seeded') && ![...cache.keys()].some(k => k.startsWith('contracts/'))){
@@ -103,11 +104,40 @@ function sheetDb(url){
     where: (f, op, v) => colRef(c, filters.concat([[f, op, v]])), orderBy(){ return this; }, limit(){ return this; },
     get: async () => { await ensure(); const d = colDocs(c).filter(x => filters.every(([f, op, v]) => op === '==' ? x.data()[f] === v : true)); return {docs:d, size:d.length, empty:!d.length, metadata:{fromCache:false}}; },
     onSnapshot(next, onErr){ const f = () => { const d = colDocs(c); next({docs:d, size:d.length, empty:!d.length, docChanges:() => [], metadata:{fromCache:false, hasPendingWrites:false}}); }; subs.add(f); ensure().then(f, e => onErr && onErr(e)); return () => subs.delete(f); }});
-  const db = {doc:docRef, collection:c => colRef(c)};
+  const db = {doc:docRef, collection:c => colRef(c), setMany:ops => write(ops.map(o => ({op:'set', path:o.path, data:o.data})))};
   const assets = {
-    upload: async blob => { if(blob.size > 15e6) throw err('invalid_argument', 'Tệp > 15 MB'); const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
+    upload: async blob => { if(window.QT2_LIB && window.QT2_LIB.ok){ const r = await window.QT2_LIB.upload(blob, '', 'Kho tài liệu'); return {id:r.id, url:r.url, sizeBytes:blob.size, contentType:blob.type}; } if(blob.size > 15e6) throw err('invalid_argument', 'Tệp > 15 MB'); const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
       const j = await post({action:'upload', name:blob.name || 'tai-lieu.txt', mime:blob.type || 'application/octet-stream', b64}); return {id:j.id, url:j.url, sizeBytes:blob.size, contentType:blob.type}; },
     delete: id => post({action:'deleteFile', id}), list: async () => ({assets:[], usage:{}})};
+  /* ---------- Drive library: unlimited size via resumable chunks (8 MB each) ---------- */
+  const CH = 8 * 1024 * 1024;
+  const toB64 = blob => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => no(fr.error); fr.readAsDataURL(blob); });
+  const retry = async (fn, n = 3) => { for(let i = 0; ; i++){ try{ return await fn(); }catch(e){ if(i >= n - 1) throw e; await new Promise(r => setTimeout(r, 1500 * (i + 1))); } } };
+  const lib = {
+    get ok(){ return (window.QT2_SCRIPT_V || 1) >= 2; },
+    ls: id => post({action:'ls', id:id || ''}),
+    mkdir: (parentId, path) => post({action:'mkdirs', parentId:parentId || '', path}),
+    trash: id => post({action:'trash', id}),
+    search: q => post({action:'search', q}),
+    ocr: f => post({action:'ocr', fileId:f.id, name:f.name, path:f.path || '', url:f.url || ''}),
+    readText: (fileId, from, len) => post({action:'readText', fileId, from, len}),
+    saveText: (f, text) => retry(() => post({action:'saveText', fileId:f.id, name:f.name, path:f.path || '', url:f.url || '', text})),
+    async upload(file, parentId, relDir, onProg){
+      const mime = file.type || 'application/octet-stream', name = file.name;
+      if(file.size <= 3 * 1024 * 1024){
+        const j = await retry(async () => post({action:'upload', parentId:parentId || '', path:relDir || '', name, mime, b64:await toB64(file)}));
+        onProg && onProg(1); return {id:j.id, url:j.url, folderId:j.folderId};
+      }
+      const init = await retry(() => post({action:'initUpload', parentId:parentId || '', path:relDir || '', name, mime, size:file.size}));
+      let start = 0, res = null;
+      while(start < file.size){
+        const part = file.slice(start, Math.min(start + CH, file.size));
+        res = await retry(async () => post({action:'chunk', session:init.session, start, total:file.size, b64:await toB64(part)}));
+        start += part.size; onProg && onProg(start / file.size);
+      }
+      return {id:res.id, url:res.url, folderId:init.folderId};
+    }};
+  window.QT2_LIB = lib;
   return {db, assets};
 }
 window.QT2_READY = (async () => {

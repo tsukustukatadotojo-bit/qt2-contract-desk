@@ -5,3 +5,5 @@ Công cụ theo dõi hợp đồng EPC Quảng Trạch II cho phòng Kế hoạc
 - Toàn bộ dữ liệu hợp đồng trong `data/*.bin` được **mã hóa AES-256-GCM** (khóa sinh từ mật khẩu của phòng bằng PBKDF2, 250.000 vòng). Không có mật khẩu thì không đọc được.
 - Dữ liệu phòng nhập (HSNL, hợp đồng, bảo lãnh, việc đã xong…) lưu trên Google Sheet qua Apps Script – cấu hình đường link trong `config.js`.
 - Không có tính năng AI (hỏi đáp AI, tóm tắt, AI đọc tài liệu) ở bản này; tra cứu từ khóa vẫn đầy đủ.
+- Thư viện hồ sơ (trang “Thư viện HĐ”): tệp gốc lưu trên Google Drive của phòng qua Apps Script, tải lên theo từng phần 8 MB nên không giới hạn dung lượng mỗi tệp. Cần Code.gs phiên bản 2.
+- Mật khẩu mở trang và mã khóa Google Sheet là hai thứ tách rời: đổi mật khẩu không phải triển khai lại Apps Script.

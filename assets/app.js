@@ -50,7 +50,7 @@ App.onChange = fn => { App.listeners.add(fn); return () => App.listeners.delete(
 const emit = () => { App.listeners.forEach(f => { try{ f(); }catch(e){ console.error(e); } }); updateBadges(); };
 
 /* ---------- data store ---------- */
-const COLS = ['hsnl','contracts','claims','taskstate','tasks','checks','pkgstate','decisions','techpoints','docs','negosum'];
+const COLS = ['hsnl','contracts','claims','taskstate','tasks','checks','pkgstate','decisions','techpoints','docs','negosum','rfq','letters'];
 App.cfg = {};
 App.list = name => App.store[name] || [];
 App.byId = (name, id) => App.list(name).find(x => x.id === id);
@@ -64,7 +64,7 @@ async function initDb(){
   if(!App.db){ App.dbState = 'off'; clearTimeout(timer); emit(); return; }
   try{ App.me = App.user ? await App.user.me() : null; App.canWrite = App.user ? await App.user.can('data.write') : null; }catch(e){}
   let pending = COLS.length + 1;
-  const done = () => { if(--pending <= 0){ App.dbState = 'ok'; clearTimeout(timer); } emit(); };
+  const done = () => { if(--pending <= 0){ App.dbState = 'ok'; clearTimeout(timer); importSeed2(); } emit(); };
   COLS.forEach(name => {
     let first = true;
     App.subs[name] = App.db.collection(name).onSnapshot(snap => {
@@ -74,6 +74,23 @@ async function initDb(){
   });
   let firstCfg = true;
   App.subs.cfg = App.db.doc('config/main').onSnapshot(s => { App.cfg = s.exists ? s.data() : {}; if(firstCfg){ firstCfg = false; done(); } else emit(); }, () => { if(firstCfg){ firstCfg = false; done(); } });
+}
+/* one-time import of the department's Excel trackers (data/seed2.json); never overwrites existing records */
+let seedBusy = false;
+async function importSeed2(){
+  if(seedBusy || !App.db) return;
+  let seed; try{ seed = await App.json('seed2.json'); }catch(e){ return; }
+  const flag = seed.__flag; if(!flag || App.cfg.seed2 === flag || App.canWrite === false) return;
+  seedBusy = true;
+  const ops = Object.entries(seed).filter(([p]) => p !== '__flag' && p.includes('/')).filter(([p]) => { const [c, id] = p.split('/'); return !App.byId(c, id); })
+    .map(([path, data]) => ({path, data:{...data, updatedAt:new Date().toISOString(), by:null}}));
+  try{
+    if(App.db.setMany) await App.db.setMany(ops);
+    else for(const o of ops) await App.db.doc(o.path).set(o.data);
+    await App.setCfg({seed2:flag});
+    if(ops.length) App.toast(`Đã nhập ${ops.length} dòng từ các file Excel theo dõi (HSNL, hợp đồng NTP, bảo lãnh, thanh toán, thư mời chào giá, thư đến–đi).`, 5000);
+  }catch(e){ console.warn('seed2', e); }
+  seedBusy = false;
 }
 const stamp = d => ({...d, updatedAt:new Date().toISOString(), by:(App.me && App.me.id) || null});
 App.save = async (col, id, data) => {
@@ -172,8 +189,18 @@ App.status = (due, done, win) => {
 /* ---------- alert engine ---------- */
 App.reviewDays = () => +(App.cfg.reviewDays || 21);
 App.hsnlDue = h => h.sentDate ? App.addDays(h.sentDate, App.reviewDays()) : null;
+let supCache = null, supSrc = null;
+App.hsnlSuperseded = h => {
+  const L = App.list('hsnl');
+  if(supSrc !== L){ supSrc = L; supCache = new Map(); const key = x => ((x.abbr || x.ntp || '') + '|' + (x.scope || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+    L.forEach(x => { if(x.prevId) supCache.set(x.prevId, x.round || 2); const k = key(x); L.forEach(y => { if(y !== x && key(y) === k && (y.round || 1) > (x.round || 1)) supCache.set(x.id, Math.max(supCache.get(x.id) || 0, y.round || 1)); }); }); }
+  return supCache.get(h.id) || 0;
+};
 App.hsnlState = h => {
   const res = h.result || 'Chờ CĐT phản hồi';
+  if(res === 'Rút hồ sơ') return {k:'closed', label:'Đã rút hồ sơ'};
+  const sup = App.hsnlSuperseded(h);
+  if(sup && res !== 'Đã chấp thuận') return {k:'closed', label:`${res} → đã trình lại (lần ${sup})`};
   if(/^(Approved|Chấp thuận)$/i.test(res) || res === 'Đã chấp thuận') return {k:'ok', label:'Đã chấp thuận'};
   if(res === 'Từ chối') return {k:'rej', label:'Bị từ chối', due:null};
   if(res === 'Chấp thuận có ý kiến' || res === 'Trả lại để sửa') return {k:'resub', label:res, due:h.replyDate ? App.addDays(h.replyDate, 21) : null};
@@ -197,6 +224,10 @@ App.alerts = () => {
     const s = App.hsnlState(h);
     if(s.k === 'wait' && s.due){ const st = App.status(s.due, false, 5); if(st === 'over') push('over', `CĐT quá ${App.reviewDays()} ngày chưa phản hồi HSNL: ${h.ntp}`, s.due, 'hsnl', 'PCC 5.10.2 / 4.4', 'HSNL'); else if(st === 'soon') push('soon', `Sắp hết hạn CĐT phản hồi HSNL: ${h.ntp}`, s.due, 'hsnl', 'PCC 5.10.2', 'HSNL'); }
     if(s.k === 'resub' && s.due){ const st = App.status(s.due, false, 7); if(st === 'over' || st === 'soon') push(st, `Nộp lại HSNL đã sửa: ${h.ntp}`, s.due, 'hsnl', 'PCC 5.10.2 (21 ngày)', 'HSNL'); }
+  });
+  App.list('rfq').forEach(r => {
+    if(!r.deadline || /hoàn thành|hủy/i.test(r.status || '') || r.nReceived) return;
+    const st = App.status(r.deadline, false, 5); if(st === 'over' || st === 'soon') push(st, `Hạn nộp chào giá ${r.no || ''}: ${r.name}`, r.deadline, 'so-theo-doi', 'Sổ TMCG', 'Mua sắm');
   });
   App.list('contracts').forEach(c => {
     (c.securities || []).forEach(s => {
@@ -260,7 +291,7 @@ App.pkgSchedule = () => {
 const NAV = [
   ['tong-quan','Tổng quan','v-index.js'], ['ke-hoach','Kế hoạch','v-plan.js'], ['mua-sam','Mua sắm','v-proc.js'],
   ['hsnl','HSNL NTP','v-hsnl.js'], ['hop-dong','Hợp đồng & TT','v-contracts.js'], ['phu-luc','Phụ lục','v-appx.js'],
-  ['ma-tran','Ma trận HĐ','v-matrix.js'], ['thuong-thao','Thương thảo & KT','v-nego.js'], ['tra-cuu','Tra cứu & hỏi đáp','v-ask.js'], ['tai-lieu','Kho tài liệu','v-docs.js']];
+  ['ma-tran','Ma trận HĐ','v-matrix.js'], ['thuong-thao','Thương thảo & KT','v-nego.js'], ['so-theo-doi','Thư & chào giá','v-reg.js'], ['tra-cuu','Tra cứu & hỏi đáp','v-ask.js'], ['tai-lieu','Kho tài liệu','v-docs.js'], ['thu-vien','Thư viện HĐ','v-lib.js']];
 App.NAV = NAV;
 App.register = (id, view) => { App.views[id] = view; };
 let current = null, cleanup = null;

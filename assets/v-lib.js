@@ -1,0 +1,115 @@
+{
+const A = App, esc = A.esc;
+const STD = ['Part I', 'Part II', 'Part III', 'Part IV', 'Part V', 'Bản vẽ', 'Hình ảnh', 'HSNL nhà thầu phụ', 'Hợp đồng NTP', 'Thanh toán & bảo lãnh', 'Thư đến – đi', 'Kho tài liệu'];
+const TXT = /\.(pdf|docx|xlsx|xlsm|xls|txt|csv|md)$/i;
+const ICON = (it) => it.t === 'd' ? '📁' : /pdf/.test(it.mime) ? '📕' : /image/.test(it.mime) ? '🖼' : /sheet|excel/.test(it.mime) ? '📗' : /word|document/.test(it.mime) ? '📘' : /dwg|dxf|acad/i.test(it.name) ? '📐' : /zip|rar|7z/.test(it.mime + it.name) ? '🗜' : '📄';
+const Q = []; let busy = false; let crumbs = A.ls.get('lib.crumbs', [{id:'', name:'Thư viện'}]);
+let cur = null, rootUrl = '', filter = '', hits = null, lastQ = '';
+const lib = () => window.QT2_LIB;
+A.libEnqueue = (items, parentId, onEach) => { items.forEach(x => Q.push({...x, parentId, onEach, st:'chờ', p:0})); run(); };
+async function run(){
+  if(busy) return; busy = true;
+  window.addEventListener('beforeunload', guard);
+  while(true){
+    const it = Q.find(x => x.st === 'chờ'); if(!it) break;
+    it.st = 'đang tải'; paintQ();
+    try{
+      const r = await lib().upload(it.file, it.parentId, it.rel, p => { it.p = p; paintQ(); });
+      it.id = r.id; it.url = r.url;
+      const meta = {id:r.id, name:it.file.name, path:[it.base, it.rel].filter(Boolean).join('/'), url:r.url};
+      if(TXT.test(it.file.name) && it.file.size < 250e6){
+        it.st = 'đọc chữ'; paintQ();
+        try{ const x = await A.extractText(it.file); if(x.text && x.text.replace(/\s|\[Trang \d+\]/g, '').length > 40){ await lib().saveText(meta, x.text); it.txt = x.pages ? `${x.pages} trang` : 'có chữ'; } else it.txt = 'scan – cần OCR'; }catch(e){ it.txt = 'không đọc được chữ'; }
+      }
+      it.st = 'xong'; it.p = 1;
+      if(it.onEach) try{ await it.onEach(it, meta); }catch(e){ console.warn(e); }
+    }catch(e){ it.st = 'lỗi'; it.err = e.message || String(e.code || e); }
+    paintQ();
+    if(!Q.some(x => x.st === 'chờ') && cur) load(cur.id, true);
+  }
+  busy = false; window.removeEventListener('beforeunload', guard); paintQ();
+}
+const guard = e => { e.preventDefault(); e.returnValue = ''; };
+function pill(){
+  let p = document.getElementById('uppill'); const left = Q.filter(x => x.st !== 'xong' && x.st !== 'lỗi').length;
+  if(!left && !Q.some(x => x.st === 'lỗi')){ if(p) p.remove(); return; }
+  if(!p){ p = document.createElement('button'); p.id = 'uppill'; p.className = 'uppill'; p.onclick = () => App.go('thu-vien'); document.body.appendChild(p); }
+  const bytes = Q.reduce((s, x) => s + x.file.size, 0), sent = Q.reduce((s, x) => s + x.file.size * (x.st === 'xong' ? 1 : x.p || 0), 0);
+  p.textContent = left ? `⬆ Đang tải lên Drive: còn ${left} tệp · ${bytes ? Math.round(sent / bytes * 100) : 0}%` : '⚠ Có tệp tải lỗi – bấm để xem';
+}
+function paintQ(){
+  pill();
+  const box = document.getElementById('libq'); if(!box) return;
+  const done = Q.filter(x => x.st === 'xong').length, total = Q.length;
+  const bytes = Q.reduce((s, x) => s + x.file.size, 0), sent = Q.reduce((s, x) => s + x.file.size * (x.st === 'xong' ? 1 : x.p || 0), 0);
+  box.innerHTML = total ? `<div class="row"><b>${done}/${total} tệp</b><span class="sp" style="flex:1"></span><small>${A.fmtSize(sent)} / ${A.fmtSize(bytes)}</small></div><div class="bar"><i style="width:${bytes ? Math.round(sent / bytes * 100) : 0}%"></i></div>
+    <ul class="qlist">${Q.slice(-60).reverse().map(x => `<li class="${x.st === 'lỗi' ? 'err' : x.st === 'xong' ? 'ok' : ''}"><span title="${esc((x.rel ? x.rel + '/' : '') + x.file.name)}">${esc(x.file.name)}</span><small>${x.st === 'đang tải' ? Math.round(x.p * 100) + '%' : esc(x.st)}${x.txt ? ' · ' + esc(x.txt) : ''}${x.err ? ' · ' + esc(x.err) : ''}</small></li>`).join('')}</ul>
+    ${Q.some(x => x.st === 'lỗi') ? '<button class="btn sm" id="qretry">Tải lại các tệp lỗi</button>' : ''}${!busy && done === total ? ' <button class="btn sm" id="qclear">Xóa danh sách</button>' : ''}` : '<p class="mut" style="margin:0">Chưa có tệp đang tải. Kéo thả tệp hoặc cả thư mục vào khung bên trái.</p>';
+  const r = document.getElementById('qretry'); if(r) r.onclick = () => { Q.forEach(x => { if(x.st === 'lỗi'){ x.st = 'chờ'; x.err = ''; x.p = 0; } }); run(); };
+  const c = document.getElementById('qclear'); if(c) c.onclick = () => { Q.length = 0; paintQ(); };
+}
+async function load(id, quiet){
+  const box = document.getElementById('libt'); if(!box) return;
+  if(!quiet) box.innerHTML = '<div class="loading">Đang đọc thư mục trên Drive…</div>';
+  try{ const j = await lib().ls(id); cur = j; rootUrl = j.rootUrl; if(!crumbs[0].id) crumbs[0].id = j.rootId; paintT(); }
+  catch(e){ box.innerHTML = `<div class="empty">Không đọc được thư mục: ${esc(e.message || e.code)}</div>`; }
+}
+function paintT(){
+  const box = document.getElementById('libt'); if(!box || !cur) return;
+  A.$('#crumbs').innerHTML = crumbs.map((c, i) => `<a href="#thu-vien" data-c="${i}">${esc(c.name)}</a>`).join(' <span class="mut">›</span> ');
+  A.$$('#crumbs [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); crumbs = crumbs.slice(0, +a.dataset.c + 1); A.ls.set('lib.crumbs', crumbs); load(crumbs[crumbs.length - 1].id); });
+  const f = filter.toLowerCase();
+  const items = cur.items.filter(x => !f || x.name.toLowerCase().includes(f));
+  const nF = cur.items.filter(x => x.t === 'f').length, size = cur.items.reduce((s, x) => s + (x.size || 0), 0);
+  A.$('#libsum').textContent = `${cur.items.length - nF} thư mục · ${nF} tệp · ${A.fmtSize(size)}`;
+  box.innerHTML = items.length ? `<table class="stack lib"><thead><tr><th>Tên</th><th class="num">Dung lượng</th><th>Cập nhật</th><th>Chữ để tra cứu</th><th></th></tr></thead><tbody>${items.map(x => x.t === 'd'
+    ? `<tr class="dir" data-d="${esc(x.id)}" data-n="${esc(x.name)}"><td data-l="Tên" colspan="4"><span class="ic">📁</span><b>${esc(x.name)}</b></td><td><a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener" title="Mở thư mục trên Google Drive">Drive ↗</a></td></tr>`
+    : `<tr><td data-l="Tên"><span class="ic">${ICON(x)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="num" data-l="Dung lượng">${A.fmtSize(x.size)}</td><td class="dt" data-l="Cập nhật">${A.fmt((x.mod || '').slice(0, 10))}</td>
+      <td data-l="Chữ">${x.text ? `<span class="tag ok">✓ ${x.text > 1e6 ? (x.text / 1e6).toFixed(1) + ' tr' : (x.text >= 1e3 ? Math.round(x.text / 1e3) + 'k' : x.text)} ký tự</span>` : /pdf|image/.test(x.mime) ? `<button class="btn sm" data-o="${esc(x.id)}" title="Google OCR đọc chữ từ bản scan/ảnh">Đọc chữ (OCR)</button>` : '<small class="mut">—</small>'}</td>
+      <td><a class="btn sm pri" href="${esc(x.url)}" target="_blank" rel="noopener">Mở</a> <button class="btn sm" data-x="${esc(x.id)}" data-n="${esc(x.name)}" aria-label="Xóa">✕</button></td></tr>`).join('')}</tbody></table>`
+    : `<div class="empty">${f ? 'Không có tệp khớp bộ lọc.' : 'Thư mục trống. Kéo thả tệp/thư mục vào đây, hoặc bấm “Tải tệp lên”.'}${!f && crumbs.length === 1 ? '<br><button class="btn" id="mkstd" style="margin-top:10px">Tạo cấu trúc thư mục chuẩn (Part I–V, Bản vẽ, HSNL…)</button>' : ''}</div>`;
+  box.querySelectorAll('[data-d]').forEach(r => r.onclick = e => { if(e.target.closest('a')) return; crumbs.push({id:r.dataset.d, name:r.dataset.n}); A.ls.set('lib.crumbs', crumbs); filter = ''; A.$('#lf').value = ''; load(r.dataset.d); });
+  box.querySelectorAll('[data-o]').forEach(b => b.onclick = async () => { const x = cur.items.find(i => i.id === b.dataset.o); b.disabled = true; b.textContent = 'Đang OCR…'; try{ const r = await lib().ocr({...x, path:crumbs.slice(1).map(c => c.name).join('/')}); A.toast(r.len > 30 ? `Đã đọc được ${r.len.toLocaleString('vi')} ký tự` : 'Google OCR không đọc được chữ trong tệp này (bản vẽ/ảnh mờ). Có thể nhờ Claude đọc trực tiếp.', 4500); load(cur.id, true); }catch(e){ b.disabled = false; b.textContent = 'Đọc chữ (OCR)'; A.toast('OCR lỗi: ' + (e.message || e.code), 4500); } });
+  box.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if(!await A.confirm(`Chuyển “${b.dataset.n}” vào Thùng rác của Google Drive? (Khôi phục được trong 30 ngày.)`, 'Xóa')) return; try{ await lib().trash(b.dataset.x); load(cur.id, true); }catch(e){ A.toast('Không xóa được: ' + (e.message || e.code)); } });
+  const ms = A.$('#mkstd'); if(ms) ms.onclick = async () => { ms.disabled = true; ms.textContent = 'Đang tạo…'; try{ for(const n of STD) await lib().mkdir(cur.id, n); load(cur.id); }catch(e){ A.toast('Lỗi: ' + (e.message || e.code)); } };
+}
+function paintHits(){
+  const box = A.$('#libs'); if(!box) return;
+  if(hits === null){ box.innerHTML = ''; return; }
+  box.innerHTML = hits === 'loading' ? '<div class="loading">Đang tìm trong toàn bộ thư viện…</div>' : hits.length ? `<p class="mut" style="margin:0">${hits.length} tệp có “${esc(lastQ)}”</p>${hits.map(h => `<div class="hit"><a href="${esc(h.url)}" target="_blank" rel="noopener"><b>${esc(h.name)}</b></a>${h.page ? ` <span class="tag">tr. ${h.page}</span>` : ''}<br><small class="mut">${esc(h.path || '')}</small>${h.snippet ? `<p>${esc(h.snippet.replace(/\[Trang \d+\]/g, ' '))}</p>` : ''}</div>`).join('')}` : `<p class="mut">Không tìm thấy “${esc(lastQ)}”. Bản scan chưa OCR và bản vẽ không tra cứu chữ được.</p>`;
+}
+A.register('thu-vien', {async render(el){
+  await A.script('assets/extract.js');
+  const L = lib();
+  el.innerHTML = `<div class="vhead"><div><h1>Thư viện hồ sơ hợp đồng</h1><p>Toàn bộ tài liệu hợp đồng (Part I–V, bản vẽ, hình ảnh, bản scan, HSNL, hồ sơ thanh toán…) nằm trên Google Drive của phòng, giữ nguyên tệp gốc, không giới hạn dung lượng mỗi tệp. Bấm tên tệp để mở ngay trên trình duyệt.</p></div></div><div id="libwrap"></div>`;
+  const W = A.$('#libwrap', el);
+  if(!L){ W.innerHTML = `<section class="panel"><div class="empty">Thư viện Google Drive có trên bản web của phòng (GitHub). Ở bản này dùng mục <a href="#tai-lieu">Kho tài liệu</a>.</div></section>`; return; }
+  if(!L.ok){ W.innerHTML = `<section class="panel"><h2>Cần cập nhật Apps Script (Code.gs phiên bản 2)</h2><p>Kho dữ liệu vẫn chạy bình thường. Để tải tệp không giới hạn dung lượng và xem thư viện: mở Google Sheet “QT2 Contract Desk – dữ liệu chung” → Extensions → Apps Script → dán đè Code.gs mới → Lưu → Deploy → Manage deployments → bút chì → Version: New version → Deploy, cấp quyền khi được hỏi. Sau đó tải lại trang này.</p></section>`; return; }
+  W.innerHTML = `<div class="grid"><section class="panel c9" id="drop" style="grid-column:span 9"><header><nav id="crumbs" class="crumbs"></nav><span class="sp"></span><small class="mut" id="libsum"></small></header>
+    <div class="row"><label class="btn pri">⬆ Tải tệp lên<input type="file" id="fin" multiple hidden></label><label class="btn">📁 Tải cả thư mục<input type="file" id="din" webkitdirectory multiple hidden></label><button class="btn" id="nd">+ Thư mục mới</button><button class="btn" id="rf" title="Tải lại">⟳</button><span style="flex:1"></span><input class="f" id="lf" placeholder="Lọc theo tên trong thư mục này" style="width:230px"><a class="btn" id="drv" target="_blank" rel="noopener">Mở trên Drive ↗</a></div>
+    <div id="libt" class="tbox" style="max-height:66vh"></div><div class="dropmask">Thả để tải lên thư mục này</div></section>
+   <aside class="c3" style="grid-column:span 3;display:flex;flex-direction:column;gap:12px">
+    <section class="panel"><header><h2>Tìm trong nội dung</h2></header><form id="sf" class="row"><input class="f" id="sq" placeholder="VD: Hold point, retention, 4.4…" style="flex:1"><button class="btn pri">Tìm</button></form><div id="libs" class="hits"></div></section>
+    <section class="panel"><header><h2>Đang tải lên</h2></header><div id="libq"></div></section>
+    <section class="panel"><header><h2>Lưu ý</h2></header><ul class="notes">
+     <li>Tệp lớn được chia nhỏ 8 MB/lần gửi – chỉ giới hạn bởi dung lượng Google Drive. Đừng đóng trang khi đang tải.</li>
+     <li>PDF/Word/Excel được đọc chữ ngay trên máy để tra cứu. Bản scan và ảnh: bấm “Đọc chữ (OCR)”. Bản vẽ giữ nguyên để mở xem.</li>
+     <li><b>Part V</b>: tải vào thư mục “Part V” rồi nhắn Claude “đã nạp Part V” – Claude đọc từ Drive, phân tích và cập nhật dữ liệu tra cứu, ma trận, cảnh báo.</li>
+     <li>Thư mục rất lớn (nhiều GB): kéo thẳng vào thư mục này trên Google Drive (nút “Mở trên Drive”) – trang tự hiện tệp.</li>
+     <li>Đồng nghiệp mở được tệp khi thư mục gốc đã được chia sẻ cho email của họ trên Drive.</li></ul></section></aside></div>`;
+  const parent = () => cur ? cur.id : '';
+  const enqueue = arr => { if(!arr.length) return; A.libEnqueue(arr.map(x => ({file:x.file, rel:x.rel, base:crumbs.slice(1).map(c => c.name).join('/')})), parent()); A.toast(`Đã xếp ${arr.length} tệp vào hàng chờ tải lên`); };
+  A.$('#fin', el).onchange = e => { enqueue([...e.target.files].map(file => ({file, rel:''}))); e.target.value = ''; };
+  A.$('#din', el).onchange = e => { enqueue([...e.target.files].map(file => ({file, rel:(file.webkitRelativePath || '').split('/').slice(0, -1).join('/')}))); e.target.value = ''; };
+  A.$('#nd', el).onclick = async () => { const n = prompt('Tên thư mục mới'); if(!n) return; try{ await L.mkdir(parent(), n.trim()); load(parent(), true); }catch(e){ A.toast('Lỗi: ' + (e.message || e.code)); } };
+  A.$('#rf', el).onclick = () => load(parent());
+  A.$('#lf', el).oninput = e => { filter = e.target.value; paintT(); };
+  A.$('#drv', el).onclick = e => { const u = cur && crumbs.length > 1 ? `https://drive.google.com/drive/folders/${cur.id}` : rootUrl; if(!u){ e.preventDefault(); return; } e.currentTarget.href = u; };
+  A.$('#sf', el).onsubmit = async e => { e.preventDefault(); lastQ = A.$('#sq', el).value.trim(); if(!lastQ) return; hits = 'loading'; paintHits(); try{ hits = (await L.search(lastQ)).hits || []; }catch(err){ hits = []; A.toast('Tìm lỗi: ' + (err.message || err.code)); } paintHits(); };
+  const drop = A.$('#drop', el);
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', e => { if(!drop.contains(e.relatedTarget)) drop.classList.remove('drag'); });
+  drop.addEventListener('drop', async e => { e.preventDefault(); drop.classList.remove('drag'); enqueue(await A.droppedFiles(e.dataTransfer)); });
+  load(crumbs[crumbs.length - 1].id); paintQ(); paintHits();
+}});
+}
