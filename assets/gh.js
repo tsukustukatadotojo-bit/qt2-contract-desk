@@ -56,7 +56,7 @@ function gate(){
 }
 /* ---------- Google Sheet store with the same API the app uses ---------- */
 function sheetDb(url){
-  const cache = new Map(); const subs = new Set(); let loaded = null, last = 0;
+  const cache = new Map(); const subs = new Set(); let loaded = null, last = 0, seeded = false;
   const snapDoc = (path) => { const v = cache.get(path); return {id:path.split('/').pop(), exists:v !== undefined, data:() => v, metadata:{fromCache:false, hasPendingWrites:false}}; };
   const colDocs = c => { const n = c.split('/').length + 1; const out = []; cache.forEach((v, p) => { if(p.startsWith(c + '/') && p.split('/').length === n) out.push(snapDoc(p)); }); out.sort((a, b) => a.id.localeCompare(b.id)); return out; };
   const notify = () => subs.forEach(s => { try{ s(); }catch(e){ console.error(e); } });
@@ -66,6 +66,11 @@ function sheetDb(url){
     const j = await r.json();
     if(!j.ok) throw err(j.error === 'token' ? 'revoked' : 'unavailable', j.error === 'token' ? 'Mật khẩu không khớp với Google Sheet (TOKEN trong Apps Script).' : (j.error || 'Lỗi Google Sheet'));
     cache.clear(); (j.docs || []).forEach(d => cache.set(d.path, d.data)); last = Date.now(); notify();
+    if(!seeded){ seeded = true;
+      if(!cache.has('config/seeded') && ![...cache.keys()].some(k => k.startsWith('contracts/'))){
+        try{ const seed = await window.QT2_FETCH('seed.json'); const ops = Object.entries(seed).map(([path, data]) => ({op:'set', path, data})); ops.push({op:'set', path:'config/seeded', data:{at:new Date().toISOString()}}); await write(ops); }catch(e){ console.warn('seed', e); }
+      }
+    }
   }
   const ensure = () => loaded || (loaded = load());
   async function post(body){
