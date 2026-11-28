@@ -1,0 +1,95 @@
+{
+const A = App, esc = A.esc;
+const SEC_TYPES = ['Bảo lãnh thực hiện HĐ (BLHĐ)', 'Bảo lãnh tạm ứng 10% (BLTU)', 'BLTU bổ sung GT đợt 1', 'BLTU bổ sung GT đợt 2', 'BLTU bổ sung GT đợt 3', 'Bảo lãnh bảo hành (BLBH)', 'Bảo lãnh tiền giữ lại – Tổ 1', 'Bảo lãnh tiền giữ lại – Tổ 2', 'Bảo lãnh khác'];
+const PAY_ST = ['Chưa nộp', 'Đã nộp hồ sơ', 'Đã thanh toán'];
+let sel = A.ls.get('ct.sel', null), q = '';
+function tmplRows(){ return A.data.contract.payments.filter(p => !/Dự thầu/.test(p.grp)); }
+function editContract(c = {}){
+  const m = A.modal({title:c.id ? 'Sửa thông tin hợp đồng' : 'Thêm hợp đồng', body:`<div class="form">
+    <label class="fl"><span>Số hợp đồng</span><input class="f" name="no" value="${esc(c.no || '')}"></label>
+    <label class="fl w2"><span>Tên / nội dung</span><input class="f" name="name" value="${esc(c.name || '')}"></label>
+    <label class="fl"><span>Đối tác</span><input class="f" name="party" value="${esc(c.party || '')}"></label>
+    <label class="fl"><span>Loại</span><select class="f" name="type">${['HĐ EPC chính (với CĐT)','HĐ thầu phụ','HĐ mua sắm thiết bị/vật tư','HĐ dịch vụ','Khác'].map(o => `<option ${c.type === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="fl"><span>Giá trị</span><input class="f" name="value" value="${esc(c.value || '')}" placeholder="VD: 639.835.870 USD + 8.341 tỷ VND"></label>
+    <label class="fl"><span>Ngày ký</span><input class="f" type="date" name="signDate" value="${esc(c.signDate || '')}"></label>
+    <label class="fl"><span>Hạn thanh toán (ngày từ khi nhận hồ sơ)</span><input class="f" type="number" name="payDays" value="${esc(c.payDays || 42)}"></label>
+    <label class="fl w3"><span>Phạm vi / ghi chú</span><textarea class="f" name="scope">${esc(c.scope || '')}</textarea></label></div>`,
+    foot:`${c.id ? '<button class="btn danger" data-del>Xóa HĐ</button>' : ''}<span style="flex:1"></span><button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
+  A.$('[data-ok]', m.el).onclick = async () => { const f = A.formData(m.el); if(!f.no && !f.name) return A.toast('Nhập số hoặc tên HĐ'); f.payDays = +f.payDays || 42; try{ const id = await A.save('contracts', c.id || null, {...A.strip(c), ...f, payments:c.payments || [], securities:c.securities || []}); sel = id; A.ls.set('ct.sel', id); m.close(); }catch(e){} };
+  const d = A.$('[data-del]', m.el); if(d) d.onclick = async () => { if(await A.confirm('Xóa hợp đồng này và toàn bộ mốc thanh toán/bảo lãnh?')){ await A.del('contracts', c.id); sel = null; m.close(); } };
+}
+function editPay(c, i){
+  const p = i == null ? {status:'Chưa nộp'} : c.payments[i]; const T = tmplRows();
+  const m = A.modal({title:i == null ? 'Thêm mốc thanh toán' : 'Sửa mốc thanh toán', wide:true, body:`<div class="form">
+    <label class="fl w3"><span>Mẫu theo HĐ (tự điền chứng từ)</span><select class="f" id="tp"><option value="">— Không dùng mẫu —</option>${T.map((t, j) => `<option value="${j}">${esc(t.grp + ' · ' + t.op)}</option>`).join('')}</select></label>
+    <label class="fl w2"><span>Tên mốc / đợt</span><input class="f" name="name" value="${esc(p.name || '')}"></label>
+    <label class="fl"><span>Giá trị</span><input class="f" name="amount" value="${esc(p.amount || '')}"></label>
+    <label class="fl"><span>Ngày dự kiến nộp hồ sơ</span><input class="f" type="date" name="plan" value="${esc(p.plan || '')}"></label>
+    <label class="fl"><span>Trạng thái</span><select class="f" name="status">${PAY_ST.map(o => `<option ${p.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="fl"><span>Ngày bên kia nhận đủ hồ sơ</span><input class="f" type="date" name="submitDate" value="${esc(p.submitDate || '')}"></label>
+    <label class="fl"><span>Ngày được thanh toán</span><input class="f" type="date" name="paidDate" value="${esc(p.paidDate || '')}"></label>
+    <label class="fl"><span>Căn cứ</span><input class="f" name="ref" value="${esc(p.ref || '')}"></label>
+    <label class="fl w3"><span>Hồ sơ thanh toán yêu cầu</span><textarea class="f" name="docs">${esc(p.docs || '')}</textarea></label>
+    <label class="fl w3"><span>Điều kiện / mốc theo HĐ</span><input class="f" name="cond" value="${esc(p.cond || '')}"></label></div>`,
+    foot:`${i != null ? '<button class="btn danger" data-del>Xóa</button>' : ''}<span style="flex:1"></span><button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
+  A.$('#tp', m.el).onchange = e => { const t = T[e.target.value]; if(!t) return; const set = (n, v) => { const x = A.$(`[name=${n}]`, m.el); if(x && !x.value) x.value = v; }; set('name', t.op); set('amount', t.val); set('ref', t.src); A.$('[name=docs]', m.el).value = t.docs; A.$('[name=cond]', m.el).value = t.due; };
+  A.$('[data-ok]', m.el).onclick = async () => { const f = A.formData(m.el); if(!f.name) return A.toast('Nhập tên mốc'); const pays = (c.payments || []).slice(); if(i == null) pays.push(f); else pays[i] = f; try{ await A.patch('contracts', c.id, {payments:pays}); m.close(); }catch(e){} };
+  const d = A.$('[data-del]', m.el); if(d) d.onclick = async () => { const pays = c.payments.slice(); pays.splice(i, 1); await A.patch('contracts', c.id, {payments:pays}); m.close(); };
+}
+function editSec(c, i){
+  const s = i == null ? {status:'Còn hiệu lực'} : c.securities[i];
+  const m = A.modal({title:i == null ? 'Thêm bảo lãnh' : 'Sửa bảo lãnh', body:`<div class="form">
+    <label class="fl w2"><span>Loại</span><select class="f" name="type">${SEC_TYPES.map(o => `<option ${s.type === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="fl"><span>Số bảo lãnh</span><input class="f" name="no" value="${esc(s.no || '')}"></label>
+    <label class="fl"><span>Ngân hàng</span><input class="f" name="bank" value="${esc(s.bank || '')}"></label>
+    <label class="fl"><span>Giá trị</span><input class="f" name="amount" value="${esc(s.amount || '')}"></label>
+    <label class="fl"><span>Ngày phát hành</span><input class="f" type="date" name="issue" value="${esc(s.issue || '')}"></label>
+    <label class="fl"><span>Ngày hết hạn</span><input class="f" type="date" name="expiry" value="${esc(s.expiry || '')}"></label>
+    <label class="fl"><span>Hạn phải nộp (nếu chưa phát hành)</span><input class="f" type="date" name="dueSubmit" value="${esc(s.dueSubmit || '')}"></label>
+    <label class="fl"><span>Tình trạng</span><select class="f" name="status">${['Chưa phát hành','Còn hiệu lực','Đã gia hạn','Đã giải tỏa','Đã trả'].map(o => `<option ${s.status === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="fl w3"><span>Căn cứ / ghi chú</span><input class="f" name="ref" value="${esc(s.ref || '')}"></label></div>`,
+    foot:`${i != null ? '<button class="btn danger" data-del>Xóa</button>' : ''}<span style="flex:1"></span><button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
+  A.$('[data-ok]', m.el).onclick = async () => { const f = A.formData(m.el); const L = (c.securities || []).slice(); if(i == null) L.push(f); else L[i] = f; try{ await A.patch('contracts', c.id, {securities:L}); m.close(); }catch(e){} };
+  const d = A.$('[data-del]', m.el); if(d) d.onclick = async () => { const L = c.securities.slice(); L.splice(i, 1); await A.patch('contracts', c.id, {securities:L}); m.close(); };
+}
+function detail(box, c){
+  if(!c){ box.innerHTML = `<div class="empty">${A.dbState === 'off' ? 'Cần đăng nhập để xem dữ liệu dùng chung.' : 'Chọn một hợp đồng bên trái hoặc thêm hợp đồng mới.'}</div>`; return; }
+  const today = A.today();
+  const pays = c.payments || [], secs = c.securities || [];
+  box.innerHTML = `<section class="panel"><header><div><h2>${esc(c.no || c.name)}</h2><div class="mut">${esc(c.name || '')}</div></div><span class="sp"></span><button class="btn sm" id="ec">Sửa thông tin</button></header>
+    <div class="kv"><div>Đối tác</div><div>${esc(c.party || '—')}</div><div>Loại</div><div>${esc(c.type || '—')}</div><div>Giá trị</div><div>${esc(c.value || '—')}</div><div>Ngày ký</div><div>${A.fmt(c.signDate)}</div><div>Hạn thanh toán</div><div>${esc(c.payDays || 42)} ngày từ khi nhận đủ hồ sơ hợp lệ</div>${c.scope ? `<div>Ghi chú</div><div>${esc(c.scope)}</div>` : ''}</div></section>
+  <section class="panel"><header><h2>Mốc thanh toán & hồ sơ yêu cầu</h2><span class="sp"></span><button class="btn sm pri" id="ap">+ Mốc thanh toán</button></header>
+    <div class="scroll"><table class="stack"><thead><tr><th>Đợt</th><th>Giá trị</th><th>Nộp hồ sơ</th><th>Hạn được trả</th><th>Trạng thái</th><th>Hồ sơ yêu cầu</th><th></th></tr></thead><tbody>${pays.map((p, i) => {
+      const due = p.submitDate ? A.addDays(p.submitDate, +(c.payDays || 42)) : null; const st = p.status === 'Đã thanh toán' ? 'done' : due ? A.status(due, false, 7) : p.plan ? A.status(p.plan, false, 14) : 'na';
+      return `<tr class="${st}"><td data-l="Đợt"><b>${esc(p.name)}</b><br><small>${esc(p.ref || '')}</small></td><td data-l="Giá trị"><small>${esc(p.amount || '')}</small></td><td class="dt" data-l="Nộp hồ sơ">${p.submitDate ? A.fmt(p.submitDate) : (p.plan ? 'DK ' + A.fmt(p.plan) : '—')}</td><td class="dt" data-l="Hạn trả">${due ? A.fmt(due) + '<br><small>' + esc(p.status === 'Đã thanh toán' ? 'đã trả ' + A.fmt(p.paidDate) : A.rel(due)) + '</small>' : '—'}</td><td data-l="Trạng thái"><span class="tag ${p.status === 'Đã thanh toán' ? 'ok' : st === 'over' ? 'red' : st === 'soon' ? 'och' : ''}">${esc(p.status)}</span></td><td data-l="Hồ sơ"><small>${esc(p.docs || '')}</small>${p.cond ? `<br><small class="mut">${esc(p.cond)}</small>` : ''}</td><td><button class="btn sm" data-p="${i}">Sửa</button></td></tr>`; }).join('') || '<tr><td colspan="7"><div class="empty">Chưa có mốc thanh toán.</div></td></tr>'}</tbody></table></div>
+    <p class="note">Quá hạn thanh toán: CĐT chịu chi phí tài chính theo lãi suất tiết kiệm Vietcombank (Dữ liệu HĐ 14.8) – không cần Notice 20.2 riêng; quá 42 ngày sau hạn có thể là căn cứ chấm dứt (GCC 16.2.1(b)), phải theo đúng thủ tục.</p></section>
+  <section class="panel"><header><h2>Bảo lãnh (BLTU, BLHĐ, BLBH, giữ lại)</h2><span class="sp"></span><button class="btn sm pri" id="as">+ Bảo lãnh</button></header>
+    <div class="scroll"><table class="stack"><thead><tr><th>Loại</th><th>Số / NH</th><th>Giá trị</th><th>Hết hạn</th><th>Quyết định gia hạn</th><th>Nộp bản gia hạn</th><th>Tình trạng</th><th></th></tr></thead><tbody>${secs.map((s, i) => { const d = A.secDue(s);
+      const cls = !d ? '' : d.expiry < today ? 'over' : d.submit <= today ? 'over' : d.decide <= today ? 'soon' : '';
+      return `<tr class="${cls}"><td data-l="Loại"><b>${esc(s.type)}</b><br><small>${esc(s.ref || '')}</small></td><td data-l="Số/NH">${esc(s.no || '—')}<br><small>${esc(s.bank || '')}</small></td><td data-l="Giá trị"><small>${esc(s.amount || '')}</small></td><td class="dt" data-l="Hết hạn">${s.expiry ? A.fmt(s.expiry) + '<br><small>' + esc(A.rel(s.expiry)) + '</small>' : (s.dueSubmit ? 'Phải nộp ' + A.fmt(s.dueSubmit) : '—')}</td><td class="dt" data-l="Quyết định">${d ? A.fmt(d.decide) : '—'}</td><td class="dt" data-l="Nộp gia hạn">${d ? A.fmt(d.submit) : '—'}</td><td data-l="Tình trạng"><span class="tag ${/giải tỏa|trả/i.test(s.status) ? 'ok' : cls === 'over' ? 'red' : cls === 'soon' ? 'och' : 'teal'}">${esc(s.status || '')}</span></td><td><button class="btn sm" data-s="${i}">Sửa</button></td></tr>`; }).join('') || '<tr><td colspan="8"><div class="empty">Chưa có bảo lãnh.</div></td></tr>'}</tbody></table></div>
+    <p class="note">BLHĐ & BLTU: nếu đến ngày trước hết hạn 28 ngày chưa đủ điều kiện giải tỏa → phải gia hạn, nộp bản sửa chậm nhất 14 ngày trước hết hạn (PCC 4.2; PL7). BLBH: nộp bản gia hạn ≥ 21 ngày trước hết hạn (PCC 4.24). Không gia hạn = bị tịch thu; liên danh: một thành viên vi phạm thì tịch thu bảo lãnh của tất cả.</p></section>`;
+  A.$('#ec', box).onclick = () => editContract(c);
+  A.$('#ap', box).onclick = () => editPay(c, null);
+  A.$('#as', box).onclick = () => editSec(c, null);
+  box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => editPay(c, +b.dataset.p));
+  box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => editSec(c, +b.dataset.s));
+}
+A.register('hop-dong', {render(el){
+  el.innerHTML = `<div class="vhead"><div><h1>Hợp đồng, mốc thanh toán & bảo lãnh</h1><p>HĐ EPC chính và các HĐ thầu phụ/mua sắm: số HĐ, đợt thanh toán, hồ sơ phải nộp, hạn BLTU – BLHĐ – BLBH. Hệ thống nhắc mốc 28 ngày và hạn nộp bản gia hạn.</p></div><span class="sp"></span><button class="btn pri" id="add">+ Thêm hợp đồng</button></div>
+  <div class="split"><div><input class="f" id="q" placeholder="Tìm số HĐ, đối tác…" style="margin-bottom:8px"><div class="list" id="l"></div>
+  <details class="panel" style="margin-top:12px"><summary>Quy định thanh toán & bảo lãnh trong HĐ EPC</summary><div class="tbox" style="max-height:420px;margin-top:8px"><table class="stack"><thead><tr><th>Nghiệp vụ</th><th>Giá trị</th><th>Mốc / hạn</th></tr></thead><tbody>${A.data.contract.payments.map(p => `<tr><td data-l="Nghiệp vụ"><b>${esc(p.op)}</b><br><small>${esc(p.grp)} · ${esc(p.src)}</small></td><td data-l="Giá trị"><small>${esc(p.val)}</small></td><td data-l="Mốc"><small>${esc(p.due)}</small></td></tr>`).join('')}</tbody></table></div></details></div>
+  <div class="stack2" id="d"></div></div>`;
+  A.$('#add', el).onclick = () => editContract();
+  A.$('#q', el).oninput = e => { q = e.target.value.toLowerCase(); paint(); };
+  const paint = () => {
+    const L = A.list('contracts').filter(c => !q || JSON.stringify([c.no, c.name, c.party]).toLowerCase().includes(q)).sort((a, b) => (a.type || '').localeCompare(b.type || '') || (a.no || '').localeCompare(b.no || ''));
+    if(!sel && L[0]) sel = L[0].id;
+    const al = A.alerts();
+    A.$('#l', el).innerHTML = L.map(c => { const n = al.filter(a => a.view === 'hop-dong' && a.title.includes(c.no || c.name)).length; return `<div class="it ${c.id === sel ? 'on' : ''}" data-id="${esc(c.id)}"><div style="flex:1"><b>${esc(c.no || '(chưa có số)')}</b><div class="mut">${esc(c.name || '')}</div><small>${esc(c.party || '')} · ${esc(c.type || '')}</small></div>${n ? `<span class="tag red">${n}</span>` : ''}</div>`; }).join('') || '<div class="empty" style="margin:10px">Chưa có hợp đồng.</div>';
+    el.querySelectorAll('.it').forEach(i => i.onclick = () => { sel = i.dataset.id; A.ls.set('ct.sel', sel); paint(); });
+    detail(A.$('#d', el), A.byId('contracts', sel));
+  };
+  paint();
+  return A.onChange(() => { if(A.idle()) paint(); });
+}});
+}
