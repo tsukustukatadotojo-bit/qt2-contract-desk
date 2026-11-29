@@ -1,6 +1,7 @@
 {
 const A = App, esc = A.esc;
-const TABS = [['key','Điểm chốt quan trọng'],['all','Toàn bộ mục thương thảo'],['bid','Hồ sơ kỹ thuật liên danh'],['req','Yêu cầu & làm rõ của CĐT'],['ctl','Điểm kiểm soát HĐ ký']];
+const TABS = [['key','Điểm chốt quan trọng'],['all','Toàn bộ mục thương thảo'],['bid','Hồ sơ kỹ thuật liên danh'],['req','Yêu cầu & làm rõ của CĐT'],['p5','Làm rõ HSDT (Part V)'],['ctl','Điểm kiểm soát HĐ ký']];
+let P5 = null, p5f = '';
 const KIND = {accepted:['CĐT chấp nhận đề xuất','teal'], agreed:['Hai bên thống nhất','teal'], withdrawn:['Nhà thầu rút – theo HSMT',''], comply:['Cam kết tuân thủ HSMT',''], detail:['Chốt ở thiết kế chi tiết','och'], pcgev:['Rút – PC tự xử lý với GEV','red'], superseded:['Đã chốt ở biên bản sau',''], closed:['Đóng','']};
 const FLAG = {'Bẫy':'red', 'Rủi ro':'red', 'Lá chắn':'ok', 'Khác PL7':'och', 'Khác PCC':'och', 'Việc phải làm':'teal'};
 let tab = A.ls.get('ng.tab2', 'key'), q = '', fArea = '', fKind = '', fMom = '', fFlag = '';
@@ -84,9 +85,23 @@ async function paint(box){
     box.innerHTML = `<div class="grid"><section class="panel c4"><header><h2>Phân chia trong liên danh (PL14)</h2></header>
       <div class="kv"><div>POWERCHINA (đứng đầu) · 74,35%</div><div>Thiết kế, mua sắm Power Island và một phần BOP; chạy thử.</div><div>LILAMA · 25,65%</div><div>Thiết kế/mua sắm một phần BOP (HSDT: nước tuần hoàn, xử lý nước/nước thải, khí nén, AIS…); xây dựng & lắp đặt.</div><div>Trách nhiệm</div><div>Liên đới với CĐT; một thành viên vi phạm → tịch thu bảo lãnh của tất cả.</div><div>Lưu ý</div><div>Tỷ lệ 70/30 trong thỏa thuận dự thầu đã được thay bằng PL14 (74,35/25,65) theo yêu cầu CĐT (NEG-Co-270126 #1).</div></div>
       <h3>Biên bản thương thảo kỹ thuật</h3><ul class="ledger">${N.moms.filter(m => !['Thương mại','Chốt HĐ'].includes(m.area)).map(m => `<li><span class="d">${A.fmt(m.date)}</span><span class="t" style="font-size:13.5px">${esc(m.area)}<small>${esc(m.desc)}</small></span><button class="btn sm" data-mom="${m.mom}">Xem</button></li>`).join('')}</ul>
-      <h3>Hồ sơ kỹ thuật đã tải lên</h3>${TP.length ? `<ul class="ledger">${TP.map(t => `<li><span class="d"><span class="tag">${esc(t.party || '')}</span></span><span class="t">${esc(t.topic)}<small>${esc(t.content)}</small></span><span></span></li>`).join('')}</ul>` : '<p class="mut">Chưa có – Part V (HSDT) chưa được tải lên Kho tài liệu.</p>'}</section>
+      <h3>Hồ sơ kỹ thuật đã tải lên</h3>${TP.length ? `<ul class="ledger">${TP.map(t => `<li><span class="d"><span class="tag">${esc(t.party || '')}</span></span><span class="t">${esc(t.topic)}<small>${esc(t.content)}</small></span><span></span></li>`).join('')}</ul>` : '<p class="mut">Chưa có mục do AI rút ra. Part V (HSDT) xem tại Thư viện HĐ và tab “Làm rõ HSDT (Part V)”.</p>'}</section>
       <section class="panel c8"><header><h2>Nội dung HSDT kỹ thuật – thương mại đã đối chiếu (${R.length})</h2><span class="sp"></span><span class="mut">Từ ma trận – Section II, IV–IX & đề xuất thương mại</span></header>${rowsTable(R, true)}<p class="note">Đề xuất trong HSDT không thay thế điều khoản HĐ có ưu tiên cao hơn (tạm ứng 20% → HĐ 10%; Reliability Run 7 ngày → 15 ngày; review 7 ngày → 21 ngày).</p></section></div>`;
     box.querySelectorAll('[data-mom]').forEach(b => b.onclick = () => { fMom = b.dataset.mom; fArea = ''; fKind = ''; setTab('all'); });
+    return;
+  }
+  if(tab === 'p5'){
+    if(!P5) P5 = await A.json('p5.json');
+    const FL = {'Bẫy':'red', 'Rủi ro':'och', 'Việc phải làm':'teal'};
+    const all = P5.rounds.flatMap(r => r.items.map(it => ({...it, r})));
+    const cnt = k => all.filter(x => x.flag === k).length;
+    const rows = all.filter(x => (!p5f || x.flag === p5f) && f(x));
+    box.innerHTML = `<div class="grid"><section class="panel c12"><div class="row" style="align-items:flex-start;gap:14px"><div style="flex:1;min-width:280px"><h2 style="margin-bottom:4px">Part V – 10 đợt CĐT yêu cầu làm rõ HSDT của liên danh (11–12/2025)</h2><p class="mut" style="margin:0">${esc(P5.source)}. Part V (HSDT và các văn bản làm rõ) là một phần bộ hồ sơ hợp đồng – thứ tự ưu tiên theo PCC 1.5. Cột “Lưu ý cho HĐ” là phân tích nội bộ.</p><p class="note" style="margin:8px 0 0">${esc(P5.pending)}</p></div>
+      <div class="chips">${[['', `Tất cả (${all.length})`], ['Bẫy', `Bẫy (${cnt('Bẫy')})`], ['Rủi ro', `Rủi ro (${cnt('Rủi ro')})`], ['Việc phải làm', `Việc phải làm (${cnt('Việc phải làm')})`]].map(([k, l]) => `<button class="chip ${p5f === k ? 'on' : ''}" data-p5f="${k}">${l}</button>`).join('')}</div></div></section>
+      <section class="panel c3"><header><h2>Các đợt làm rõ</h2></header><ul class="ledger">${P5.rounds.map(r => `<li><span class="d">${A.fmt(r.deadline)}<small>lần ${r.n}</small></span><span class="t" style="font-size:13.5px">${esc(r.title)}<small>${r.items.length} mục</small></span><button class="btn sm" data-pv="${esc(r.fileId)}" data-n="${esc(r.file)}" data-u="${esc(r.url)}">Xem</button></li>`).join('')}</ul></section>
+      <section class="panel c9" style="padding:0"><div class="tbox" style="max-height:72vh"><table class="stack"><thead><tr><th>Mã</th><th>Căn cứ HSMT · HSDT</th><th>CĐT yêu cầu</th><th>Lưu ý cho HĐ / LILAMA</th></tr></thead><tbody>${rows.map(x => `<tr><td data-l="Mã"><b>${esc(x.code)}</b><br><small class="mut">lần ${x.r.n} · ${esc(x.area)}</small>${x.flag ? `<br><span class="tag ${FL[x.flag]}">${esc(x.flag)}</span>` : ''}</td><td data-l="Căn cứ"><small><b>${esc(x.ref)}</b><br>${esc(x.bid)}</small></td><td data-l="CĐT yêu cầu" style="font-size:13.5px">${esc(x.req)}</td><td data-l="Lưu ý" style="font-size:13.5px">${esc(x.note || '—')}</td></tr>`).join('') || '<tr><td colspan="4"><div class="empty">Không có mục phù hợp.</div></td></tr>'}</tbody></table></div></section></div>`;
+    box.querySelectorAll('[data-p5f]').forEach(b => b.onclick = () => { p5f = b.dataset.p5f; paint(box); });
+    box.querySelectorAll('[data-pv]').forEach(b => b.onclick = async () => { if(window.QT2_LIB){ await A.script('assets/v-lib.js'); A.preview({id:b.dataset.pv, name:b.dataset.n, url:b.dataset.u}); } else window.open(b.dataset.u, '_blank', 'noopener'); });
     return;
   }
   if(tab === 'req'){
