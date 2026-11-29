@@ -290,26 +290,29 @@ App.pkgSchedule = () => {
 /* ---------- views & router ---------- */
 const NAV = [
   ['tong-quan','Tổng quan','v-index.js'], ['ke-hoach','Kế hoạch','v-plan.js'], ['mua-sam','Mua sắm','v-proc.js'],
-  ['hsnl','HSNL NTP','v-hsnl.js'], ['hop-dong','Hợp đồng & TT','v-contracts.js'], ['phu-luc','Phụ lục','v-appx.js'],
-  ['ma-tran','Ma trận HĐ','v-matrix.js'], ['thuong-thao','Thương thảo & KT','v-nego.js'], ['so-theo-doi','Thư & chào giá','v-reg.js'], ['tra-cuu','Tra cứu & hỏi đáp','v-ask.js'], ['tai-lieu','Kho tài liệu','v-docs.js'], ['thu-vien','Thư viện HĐ','v-lib.js']];
+  ['hsnl','HSNL NTP','v-hsnl.js'], ['hop-dong','Hợp đồng','v-contracts.js'], ['phu-luc','Phụ lục','v-appx.js'],
+  ['ma-tran','Ma trận HĐ','v-matrix.js'], ['thuong-thao','Thương thảo','v-nego.js'], ['so-theo-doi','Thư & chào giá','v-reg.js'], ['tra-cuu','Tra cứu','v-ask.js'], ['tai-lieu','Kho tài liệu','v-docs.js'], ['thu-vien','Thư viện HĐ','v-lib.js']];
 App.NAV = NAV;
 App.register = (id, view) => { App.views[id] = view; };
-let current = null, cleanup = null;
+let current = null, cleanup = null, routeSeq = 0;
 async function route(){
   let id = (location.hash || '').slice(1) || 'tong-quan';
   if(!NAV.find(n => n[0] === id)) id = 'tong-quan';
   App.$$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === id));
+  const on = $('.nav a.on'), nv = $('.nav'); if(on && nv && nv.scrollWidth > nv.clientWidth) nv.scrollTo({left:on.offsetLeft - nv.clientWidth / 2 + on.offsetWidth / 2, behavior:'smooth'});
   const nav = NAV.find(n => n[0] === id);
   document.title = `${nav[1]} · QT2 Contract Desk`;
   const main = $('main');
   if(cleanup){ try{ cleanup(); }catch(e){} cleanup = null; }
-  current = id;
+  current = id; const tok = ++routeSeq;
   main.innerHTML = '<div class="loading">Đang tải…</div>';
   try{
     if(!App.views[id]) await App.script('assets/' + nav[2]);
-    if(current !== id) return;
-    main.innerHTML = '';
-    const r = await App.views[id].render(main);
+    if(tok !== routeSeq) return;
+    /* each visit gets a fresh container, so listeners a view attaches to it disappear with it */
+    const box = document.createElement('div'); box.className = 'view'; main.replaceChildren(box);
+    const r = await App.views[id].render(box);
+    if(tok !== routeSeq){ if(typeof r === 'function') try{ r(); }catch(e){} return; }
     cleanup = typeof r === 'function' ? r : null;
     main.focus({preventScroll:true});
     window.scrollTo(0, 0);
@@ -322,12 +325,22 @@ function header(){
   h.innerHTML = `<div class="row1"><div class="brand"><b>QT2 Contract Desk</b><span>HĐ EPC 10/2026/QT2-EVNPMB2-PC-LILAMA · Phòng KH-HĐ</span></div><span class="sp"></span>
   <form class="qs" role="search"><span aria-hidden="true">⌕</span><input id="gq" placeholder="Tra cứu: điều khoản, BLTU, 4.4, phạt chậm…" autocomplete="off"></form>
   <button class="ib" id="bell" title="Cảnh báo" aria-label="Cảnh báo">🔔<span class="badge" id="bellN" hidden>0</span></button>
+  <button class="ib" id="theme" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối"></button>
   <button class="ib" id="gear" title="Cài đặt ngày gốc" aria-label="Cài đặt">⚙</button></div>
   <nav class="nav">${NAV.map(n => `<a href="#${n[0]}" data-v="${n[0]}">${n[1]}<span class="n" hidden></span></a>`).join('')}</nav>`;
   document.body.prepend(h);
   $('.qs', h).addEventListener('submit', e => { e.preventDefault(); App.pendingQuery = $('#gq').value.trim(); App.go('tra-cuu'); });
   $('#bell', h).onclick = openAlerts;
   $('#gear', h).onclick = openSettings;
+  const tb = $('#theme', h), paintT = () => { tb.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾'; };
+  tb.onclick = () => { const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = d; try{ localStorage.setItem('qt2.theme', d); }catch(e){} paintT(); };
+  paintT();
+  /* narrow screens: the tab bar scrolls sideways – also with the mouse wheel and by dragging */
+  const nv = $('.nav', h); let drag = null;
+  nv.addEventListener('wheel', e => { if(nv.scrollWidth > nv.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)){ nv.scrollLeft += e.deltaY; e.preventDefault(); } }, {passive:false});
+  nv.addEventListener('pointerdown', e => { if(e.pointerType === 'mouse' && nv.scrollWidth > nv.clientWidth) drag = {x:e.clientX, l:nv.scrollLeft, moved:false}; });
+  window.addEventListener('pointermove', e => { if(!drag) return; const dx = e.clientX - drag.x; if(Math.abs(dx) > 4) drag.moved = true; nv.scrollLeft = drag.l - dx; });
+  window.addEventListener('pointerup', () => { if(drag && drag.moved){ const stop = ev => { ev.preventDefault(); ev.stopPropagation(); }; nv.addEventListener('click', stop, {capture:true, once:true}); setTimeout(() => nv.removeEventListener('click', stop, {capture:true}), 50); } drag = null; });
 }
 function updateBadges(){
   if(!App.data.plan) return;
@@ -363,6 +376,7 @@ function openSettings(){
 }
 
 /* ---------- boot ---------- */
+try{ if(localStorage.getItem('qt2.theme') === 'dark') document.documentElement.dataset.theme = 'dark'; }catch(e){}
 async function boot(){
   if(window.QT2_READY) await window.QT2_READY;
   App.noAI = !!window.QT2_NOAI; if(App.noAI) document.documentElement.classList.add('noai');

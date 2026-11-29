@@ -107,8 +107,8 @@ Keep under 250 words, placeholders in [brackets], no commentary outside the lett
 A.register('hsnl', {render(el){
   el.innerHTML = `<div class="vhead"><div><h1>Theo dõi hồ sơ năng lực nhà thầu phụ</h1><p>Mỗi lần trình là một dòng: ngày trình, số tờ bìa, hạn ${A.reviewDays()} ngày CĐT phản hồi, CĐT báo lại gì và việc tiếp theo. Quá hạn sẽ tự hiện cảnh báo.</p></div><span class="sp"></span><button class="btn pri" id="up">⬆ Nạp bộ HSNL đã trình</button><button class="btn" id="add">+ Thêm thủ công</button></div>
   <div class="grid"><section class="panel c12"><div id="k" class="kpis"></div></section>
-  <section class="panel c9" style="grid-column:span 9"><div class="row"><div class="chips" id="fc"></div><span style="flex:1"></span><input class="f" id="q" placeholder="Tìm NTP, hạng mục, số tờ bìa…" style="width:240px"></div><div class="tbox" style="max-height:640px"><table class="stack" id="t"></table></div></section>
-  <section class="panel c3" style="grid-column:span 3"><header><h2>Quy định cần nhớ</h2></header>
+  <section class="panel c9"><div class="row"><div class="chips" id="fc"></div><span style="flex:1"></span><input class="f" id="q" placeholder="Tìm NTP, hạng mục, số tờ bìa…" style="width:240px"></div><div class="tbox" style="max-height:640px"><table class="stack" id="t"></table></div></section>
+  <section class="panel c3"><header><h2>Quy định cần nhớ</h2></header>
    <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13.5px">
     <li>Trình tại KOM (nếu được) hoặc <b>chậm nhất 4 tháng</b> trước khi bắt đầu phần việc – PCC 4.4.</li>
     <li>Thương thảo đã chốt: trình <b>danh sách ứng viên kèm hồ sơ trước khi mua sắm</b>, chỉ chọn trong danh sách CĐT đã chấp thuận – biên bản NEG-Co-190126 #6.</li>
