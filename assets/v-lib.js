@@ -52,7 +52,7 @@ async function load(id, quiet){
   const box = document.getElementById('libt'); if(!box) return;
   if(!quiet) box.innerHTML = '<div class="loading">Đang đọc thư mục trên Drive…</div>';
   try{ const j = await lib().ls(id); cur = j; rootUrl = j.rootUrl; if(!crumbs[0].id) crumbs[0].id = j.rootId; paintT(); }
-  catch(e){ box.innerHTML = `<div class="empty">Không đọc được thư mục: ${esc(e.message || e.code)}</div>`; }
+  catch(e){ const m = String(e.message || e.code); box.innerHTML = /permission|quyền|authoriz/i.test(m) ? `<div class="empty"><b>Apps Script chưa được cấp quyền dùng Drive / gửi yêu cầu.</b><br>Trong Apps Script: chọn hàm <b>capQuyen</b> → ▷ Chạy → Xem xét quyền → Cho phép. Rồi tải lại trang này.<br><small class="mut">${esc(m.slice(0, 220))}</small></div>` : `<div class="empty">Không đọc được thư mục: ${esc(m)}</div>`; }
 }
 function paintT(){
   const box = document.getElementById('libt'); if(!box || !cur) return;
@@ -84,6 +84,7 @@ A.register('thu-vien', {async render(el){
   el.innerHTML = `<div class="vhead"><div><h1>Thư viện hồ sơ hợp đồng</h1><p>Toàn bộ tài liệu hợp đồng (Part I–V, bản vẽ, hình ảnh, bản scan, HSNL, hồ sơ thanh toán…) nằm trên Google Drive của phòng, giữ nguyên tệp gốc, không giới hạn dung lượng mỗi tệp. Bấm tên tệp để mở ngay trên trình duyệt.</p></div></div><div id="libwrap"></div>`;
   const W = A.$('#libwrap', el);
   if(!L){ W.innerHTML = `<section class="panel"><div class="empty">Thư viện Google Drive có trên bản web của phòng (GitHub). Ở bản này dùng mục <a href="#tai-lieu">Kho tài liệu</a>.</div></section>`; return; }
+  if(!window.QT2_SCRIPT_V){ W.innerHTML = '<div class="loading">Đang kết nối Google Drive…</div>'; for(let i = 0; i < 100 && !window.QT2_SCRIPT_V; i++) await new Promise(r => setTimeout(r, 200)); if(!el.isConnected) return; }
   if(!L.ok){ W.innerHTML = `<section class="panel"><h2>Cần cập nhật Apps Script (Code.gs phiên bản 2)</h2><p>Kho dữ liệu vẫn chạy bình thường. Để tải tệp không giới hạn dung lượng và xem thư viện: mở Google Sheet “QT2 Contract Desk – dữ liệu chung” → Extensions → Apps Script → dán đè Code.gs mới → Lưu → Deploy → Manage deployments → bút chì → Version: New version → Deploy, cấp quyền khi được hỏi. Sau đó tải lại trang này.</p></section>`; return; }
   W.innerHTML = `<div class="grid"><section class="panel c9" id="drop"><header><nav id="crumbs" class="crumbs"></nav><span class="sp"></span><small class="mut" id="libsum"></small></header>
     <div class="row"><label class="btn pri">⬆ Tải tệp lên<input type="file" id="fin" multiple hidden></label><label class="btn">📁 Tải cả thư mục<input type="file" id="din" webkitdirectory multiple hidden></label><button class="btn" id="nd">+ Thư mục mới</button><button class="btn" id="rf" title="Tải lại">⟳</button><span style="flex:1"></span><input class="f" id="lf" placeholder="Lọc theo tên trong thư mục này" style="width:230px"><a class="btn" id="drv" target="_blank" rel="noopener">Mở trên Drive ↗</a></div>
