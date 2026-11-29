@@ -119,6 +119,7 @@ function sheetDb(url){
     mkdir: (parentId, path) => post({action:'mkdirs', parentId:parentId || '', path}),
     trash: id => post({action:'trash', id}),
     search: q => post({action:'search', q}),
+    quota: () => (window.QT2_SCRIPT_V || 1) >= 3 ? post({action:'quota'}) : Promise.resolve(null),
     ocr: f => post({action:'ocr', fileId:f.id, name:f.name, path:f.path || '', url:f.url || ''}),
     readText: (fileId, from, len) => post({action:'readText', fileId, from, len}),
     saveText: (f, text) => retry(() => post({action:'saveText', fileId:f.id, name:f.name, path:f.path || '', url:f.url || '', text})),

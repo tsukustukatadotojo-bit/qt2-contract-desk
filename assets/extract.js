@@ -72,6 +72,46 @@ A.detectSubmittal = (files, known = []) => {
   r.allCovers = covers;
   return r;
 };
+/* Make scanned PDFs / large JPEG photos lighter while keeping colour (red seals, wet signatures stay readable).
+   Text-based PDFs are left untouched (rasterising them would make them larger and drop the text layer). */
+A.compressFile = async (file, opt = {}) => {
+  const dpi = opt.dpi || 150, q = opt.quality || 0.72, name = file.name || '';
+  const keep = note => ({file, before:file.size, after:file.size, note});
+  try{
+    if(/\.pdf$/i.test(name) && file.size > 1.5e6){
+      await A.script('assets/vendor/pdf.min.js'); await A.script('assets/vendor/pdf-lib.min.js');
+      const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'assets/vendor/pdf.worker.min.js';
+      const src = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+      let chars = 0; const probe = Math.min(src.numPages, 5);
+      for(let i = 1; i <= probe; i++){ const tc = await (await src.getPage(i)).getTextContent(); chars += tc.items.reduce((s, it) => s + it.str.trim().length, 0); }
+      if(chars / probe > 250) return keep('PDF có chữ – giữ nguyên');
+      const out = await window.PDFLib.PDFDocument.create();
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+      for(let i = 1; i <= src.numPages; i++){
+        const pg = await src.getPage(i), base = pg.getViewport({scale:1});
+        let sc = dpi / 72; const mx = Math.max(base.width, base.height) * sc; if(mx > 2600) sc *= 2600 / mx;
+        const vp = pg.getViewport({scale:sc}); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        await pg.render({canvasContext:ctx, viewport:vp}).promise;
+        const jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+        const img = await out.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
+        out.addPage([base.width, base.height]).drawImage(img, {x:0, y:0, width:base.width, height:base.height});
+        if(opt.onPage) opt.onPage(i, src.numPages);
+      }
+      const bytes = await out.save();
+      if(bytes.length > file.size * 0.85) return keep('đã tối ưu sẵn – giữ nguyên');
+      return {file:new File([bytes], name, {type:'application/pdf', lastModified:file.lastModified}), before:file.size, after:bytes.length, note:'đã nén'};
+    }
+    if(/\.jpe?g$/i.test(name) && file.size > 1.5e6){
+      const bmp = await createImageBitmap(file); let w = bmp.width, h = bmp.height; const k = Math.min(1, 2600 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(bmp, 0, 0, w, h);
+      const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.8));
+      if(b.size > file.size * 0.85) return keep('giữ nguyên');
+      return {file:new File([b], name, {type:'image/jpeg', lastModified:file.lastModified}), before:file.size, after:b.size, note:'đã nén'};
+    }
+  }catch(e){ console.warn('compress', e); return keep('không nén được – giữ bản gốc'); }
+  return keep('');
+};
 A.fmtSize = n => n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' KB' : (n || 0) + ' B';
 /* walk dropped folders */
 A.droppedFiles = async dt => {

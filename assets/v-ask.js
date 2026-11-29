@@ -24,6 +24,18 @@ A.register('tra-cuu', {async render(el){
     const by = {}; hits.forEach(h => (by[h.d.prio] = by[h.d.prio] || []).push(h));
     A.$('#res', el).innerHTML = hits.length ? [1,2,3,6,5,4].filter(p => by[p]).map(p => `<div><h3 style="margin:4px 0 6px"><span class="tag ${S.PRIO[p].cls}">${esc(S.PRIO[p].label)}</span></h3>${by[p].slice(0, p === 4 ? 6 : 10).map(h => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b>${esc(h.d.title)}</b><span class="sp" style="flex:1"></span><button class="btn sm" data-o="${esc(h.d.id)}">Mở</button></div><small class="mut">${esc(h.d.file)}</small><div style="font-size:13.5px;margin-top:3px">${S.snippet(h.d.text, terms)}</div></div>`).join('')}</div>`).join('') : '<div class="empty">Không thấy đoạn phù hợp. Thử từ khóa khác hoặc tiếng Anh (vd “advance payment security”).</div>';
     A.$('#res', el).querySelectorAll('[data-o]').forEach(b => b.onclick = () => S.open(S.docs.find(d => d.id === b.dataset.o)));
+    /* also search the full text of files in the Drive library (Part V, scans after OCR, uploads…) */
+    const L = window.QT2_LIB;
+    if(L && L.ok){
+      const box = document.createElement('div'); box.innerHTML = `<h3 style="margin:10px 0 6px"><span class="tag teal">Thư viện Drive (Part I–V, tệp đã tải lên)</span></h3><div class="loading">Đang tìm trong thư viện…</div>`;
+      A.$('#res', el).appendChild(box);
+      try{
+        await A.script('assets/v-lib.js');
+        const r = await L.search(q); const H = (r && r.hits) || [];
+        box.lastElementChild.outerHTML = H.length ? H.slice(0, 15).map(h => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b>${esc(h.name)}</b>${h.page ? ` <span class="tag">tr. ${h.page}</span>` : ''}<span class="sp" style="flex:1"></span><button class="btn sm" data-pv="${esc(h.id)}">Xem</button></div><small class="mut">${esc(h.path || '')}</small>${h.snippet ? `<div style="font-size:13.5px;margin-top:3px">${esc(h.snippet.replace(/\[Trang \d+\]/g, ' '))}</div>` : ''}</div>`).join('') : '<p class="mut">Không có tệp nào trong thư viện chứa từ này.</p>';
+        box.querySelectorAll('[data-pv]').forEach(b => b.onclick = () => { const h = H.find(x => x.id === b.dataset.pv); A.preview(h); });
+      }catch(e){ box.lastElementChild.outerHTML = `<p class="mut">Không tìm được trong thư viện: ${esc(e.message || e.code || '')}</p>`; }
+    }
   };
   let ac = null, last = null;
   const doAsk = async () => {

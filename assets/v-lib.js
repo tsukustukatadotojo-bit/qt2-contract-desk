@@ -14,12 +14,21 @@ async function run(){
     const it = Q.find(x => x.st === 'chờ'); if(!it) break;
     it.st = 'đang tải'; paintQ();
     try{
-      const r = await lib().upload(it.file, it.parentId, it.rel, p => { it.p = p; paintQ(); });
+      let up = it.file;
+      if(A.ls.get('lib.compress', true) && /\.(pdf|jpe?g)$/i.test(it.file.name) && it.file.size > 1.5e6){
+        it.st = 'đang nén'; paintQ();
+        const c = await A.compressFile(it.file, {onPage:(i, n) => { it.cp = `${i}/${n} trang`; paintQ(); }});
+        up = c.file; if(c.after < c.before) it.txt = `nén ${A.fmtSize(c.before)} → ${A.fmtSize(c.after)}`;
+        it.st = 'đang tải'; it.cp = ''; paintQ();
+      }
+      it.sent = up.size;
+      const r = await lib().upload(up, it.parentId, it.rel, p => { it.p = p; paintQ(); });
       it.id = r.id; it.url = r.url;
       const meta = {id:r.id, name:it.file.name, path:[it.base, it.rel].filter(Boolean).join('/'), url:r.url};
       if(TXT.test(it.file.name) && it.file.size < 250e6){
         it.st = 'đọc chữ'; paintQ();
-        try{ const x = await A.extractText(it.file); if(x.text && x.text.replace(/\s|\[Trang \d+\]/g, '').length > 40){ await lib().saveText(meta, x.text); it.txt = x.pages ? `${x.pages} trang` : 'có chữ'; } else it.txt = 'scan – cần OCR'; }catch(e){ it.txt = 'không đọc được chữ'; }
+        const pre = it.txt ? it.txt + ' · ' : '';
+        try{ const x = await A.extractText(it.file); if(x.text && x.text.replace(/\s|\[Trang \d+\]/g, '').length > 40){ await lib().saveText(meta, x.text); it.txt = pre + (x.pages ? `${x.pages} trang` : 'có chữ'); } else it.txt = pre + 'scan – cần OCR'; }catch(e){ it.txt = pre + 'không đọc được chữ'; }
       }
       it.st = 'xong'; it.p = 1;
       if(it.onEach) try{ await it.onEach(it, meta); }catch(e){ console.warn(e); }
@@ -43,10 +52,23 @@ function paintQ(){
   const done = Q.filter(x => x.st === 'xong').length, total = Q.length;
   const bytes = Q.reduce((s, x) => s + x.file.size, 0), sent = Q.reduce((s, x) => s + x.file.size * (x.st === 'xong' ? 1 : x.p || 0), 0);
   box.innerHTML = total ? `<div class="row"><b>${done}/${total} tệp</b><span class="sp" style="flex:1"></span><small>${A.fmtSize(sent)} / ${A.fmtSize(bytes)}</small></div><div class="bar"><i style="width:${bytes ? Math.round(sent / bytes * 100) : 0}%"></i></div>
-    <ul class="qlist">${Q.slice(-60).reverse().map(x => `<li class="${x.st === 'lỗi' ? 'err' : x.st === 'xong' ? 'ok' : ''}"><span title="${esc((x.rel ? x.rel + '/' : '') + x.file.name)}">${esc(x.file.name)}</span><small>${x.st === 'đang tải' ? Math.round(x.p * 100) + '%' : esc(x.st)}${x.txt ? ' · ' + esc(x.txt) : ''}${x.err ? ' · ' + esc(x.err) : ''}</small></li>`).join('')}</ul>
+    <ul class="qlist">${Q.slice(-60).reverse().map(x => `<li class="${x.st === 'lỗi' ? 'err' : x.st === 'xong' ? 'ok' : ''}"><span title="${esc((x.rel ? x.rel + '/' : '') + x.file.name)}">${esc(x.file.name)}</span><small>${x.st === 'đang tải' ? Math.round(x.p * 100) + '%' : esc(x.st) + (x.cp ? ' ' + esc(x.cp) : '')}${x.txt ? ' · ' + esc(x.txt) : ''}${x.err ? ' · ' + esc(x.err) : ''}</small></li>`).join('')}</ul>
     ${Q.some(x => x.st === 'lỗi') ? '<button class="btn sm" id="qretry">Tải lại các tệp lỗi</button>' : ''}${!busy && done === total ? ' <button class="btn sm" id="qclear">Xóa danh sách</button>' : ''}` : '<p class="mut" style="margin:0">Chưa có tệp đang tải. Kéo thả tệp hoặc cả thư mục vào khung bên trái.</p>';
   const r = document.getElementById('qretry'); if(r) r.onclick = () => { Q.forEach(x => { if(x.st === 'lỗi'){ x.st = 'chờ'; x.err = ''; x.p = 0; } }); run(); };
   const c = document.getElementById('qclear'); if(c) c.onclick = () => { Q.length = 0; paintQ(); };
+}
+/* in-page viewer: Drive renders PDF, Word, Excel, PowerPoint, images… without downloading */
+A.preview = f => {
+  const m = A.modal({title:f.name, wide:true, body:`<iframe src="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview" style="width:100%;height:76vh;border:0;border-radius:8px;background:var(--soft)" allow="autoplay" title="${esc(f.name)}"></iframe><p class="mut" style="margin:6px 0 0">Nếu khung trống hoặc đòi đăng nhập: thư mục Drive chưa được chia sẻ cho tài khoản Google đang dùng.</p>`, foot:`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">Mở tab mới ↗</a><span style="flex:1"></span><button class="btn pri" data-x>Đóng</button>`});
+  const d = m.el.querySelector('.modal'); if(d) d.style.maxWidth = '1240px';
+};
+let quota = null;
+async function loadQuota(){ try{ const q = await lib().quota(); if(q && q.ok){ quota = q; paintQuota(); } }catch(e){} }
+function paintQuota(){
+  const b = document.getElementById('libquota'); if(!b) return;
+  if(!quota){ b.hidden = true; return; } b.hidden = false;
+  const free = quota.limit ? quota.limit - quota.used : 0, pct = quota.limit ? quota.used / quota.limit : 0;
+  b.innerHTML = quota.limit ? `<div class="row"><b>Dung lượng Drive</b><span style="flex:1"></span><small>${A.fmtSize(quota.used)} / ${A.fmtSize(quota.limit)}</small></div><div class="bar"><i style="width:${Math.min(100, Math.round(pct * 100))}%;${pct > .9 ? 'background:var(--red)' : pct > .75 ? 'background:var(--ochre)' : ''}"></i></div><small class="${pct > .9 ? '' : 'mut'}" style="${pct > .9 ? 'color:var(--red)' : ''}">Còn trống ${A.fmtSize(free)}</small>` : `<b>Dung lượng Drive</b><br><small class="mut">Đã dùng ${A.fmtSize(quota.used)} (không giới hạn)</small>`;
 }
 async function load(id, quiet){
   const box = document.getElementById('libt'); if(!box) return;
@@ -66,9 +88,10 @@ function paintT(){
     ? `<tr class="dir" data-d="${esc(x.id)}" data-n="${esc(x.name)}"><td data-l="Tên" colspan="4"><span class="ic">📁</span><b>${esc(x.name)}</b></td><td><a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener" title="Mở thư mục trên Google Drive">Drive ↗</a></td></tr>`
     : `<tr><td data-l="Tên"><span class="ic">${ICON(x)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="num" data-l="Dung lượng">${A.fmtSize(x.size)}</td><td class="dt" data-l="Cập nhật">${A.fmt((x.mod || '').slice(0, 10))}</td>
       <td data-l="Chữ">${x.text ? `<span class="tag ok">✓ ${x.text > 1e6 ? (x.text / 1e6).toFixed(1) + ' tr' : (x.text >= 1e3 ? Math.round(x.text / 1e3) + 'k' : x.text)} ký tự</span>` : /pdf|image/.test(x.mime) ? `<button class="btn sm" data-o="${esc(x.id)}" title="Google OCR đọc chữ từ bản scan/ảnh">Đọc chữ (OCR)</button>` : '<small class="mut">—</small>'}</td>
-      <td><a class="btn sm pri" href="${esc(x.url)}" target="_blank" rel="noopener">Mở</a> <button class="btn sm" data-x="${esc(x.id)}" data-n="${esc(x.name)}" aria-label="Xóa">✕</button></td></tr>`).join('')}</tbody></table>`
+      <td><button class="btn sm pri" data-v="${esc(x.id)}">Xem</button> <a class="btn sm" href="${esc(x.url)}" target="_blank" rel="noopener" title="Mở trong tab mới">↗</a> <button class="btn sm" data-x="${esc(x.id)}" data-n="${esc(x.name)}" aria-label="Xóa">✕</button></td></tr>`).join('')}</tbody></table>`
     : `<div class="empty">${f ? 'Không có tệp khớp bộ lọc.' : 'Thư mục trống. Kéo thả tệp/thư mục vào đây, hoặc bấm “Tải tệp lên”.'}${!f && crumbs.length === 1 ? '<br><button class="btn" id="mkstd" style="margin-top:10px;white-space:normal;height:auto">Tạo cấu trúc thư mục chuẩn (Part I–V, Bản vẽ, HSNL…)</button>' : ''}</div>`;
   box.querySelectorAll('[data-d]').forEach(r => r.onclick = e => { if(e.target.closest('a')) return; crumbs.push({id:r.dataset.d, name:r.dataset.n}); A.ls.set('lib.crumbs', crumbs); filter = ''; A.$('#lf').value = ''; load(r.dataset.d); });
+  box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => A.preview(cur.items.find(i => i.id === b.dataset.v)));
   box.querySelectorAll('[data-o]').forEach(b => b.onclick = async () => { const x = cur.items.find(i => i.id === b.dataset.o); b.disabled = true; b.textContent = 'Đang OCR…'; try{ const r = await lib().ocr({...x, path:crumbs.slice(1).map(c => c.name).join('/')}); A.toast(r.len > 30 ? `Đã đọc được ${r.len.toLocaleString('vi')} ký tự` : 'Google OCR không đọc được chữ trong tệp này (bản vẽ/ảnh mờ). Có thể nhờ Claude đọc trực tiếp.', 4500); load(cur.id, true); }catch(e){ b.disabled = false; b.textContent = 'Đọc chữ (OCR)'; A.toast('OCR lỗi: ' + (e.message || e.code), 4500); } });
   box.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if(!await A.confirm(`Chuyển “${b.dataset.n}” vào Thùng rác của Google Drive? (Khôi phục được trong 30 ngày.)`, 'Xóa')) return; try{ await lib().trash(b.dataset.x); load(cur.id, true); }catch(e){ A.toast('Không xóa được: ' + (e.message || e.code)); } });
   const ms = A.$('#mkstd'); if(ms) ms.onclick = async () => { ms.disabled = true; ms.textContent = 'Đang tạo…'; try{ for(const n of STD) await lib().mkdir(cur.id, n); load(cur.id); }catch(e){ A.toast('Lỗi: ' + (e.message || e.code)); } };
@@ -76,7 +99,8 @@ function paintT(){
 function paintHits(){
   const box = A.$('#libs'); if(!box) return;
   if(hits === null){ box.innerHTML = ''; return; }
-  box.innerHTML = hits === 'loading' ? '<div class="loading">Đang tìm trong toàn bộ thư viện…</div>' : hits.length ? `<p class="mut" style="margin:0">${hits.length} tệp có “${esc(lastQ)}”</p>${hits.map(h => `<div class="hit"><a href="${esc(h.url)}" target="_blank" rel="noopener"><b>${esc(h.name)}</b></a>${h.page ? ` <span class="tag">tr. ${h.page}</span>` : ''}<br><small class="mut">${esc(h.path || '')}</small>${h.snippet ? `<p>${esc(h.snippet.replace(/\[Trang \d+\]/g, ' '))}</p>` : ''}</div>`).join('')}` : `<p class="mut">Không tìm thấy “${esc(lastQ)}”. Bản scan chưa OCR và bản vẽ không tra cứu chữ được.</p>`;
+  box.onclick = e => { const a = e.target.closest('[data-pv]'); if(a && !e.ctrlKey && !e.metaKey){ e.preventDefault(); A.preview({id:a.dataset.pv, name:a.textContent, url:a.href}); } };
+  box.innerHTML = hits === 'loading' ? '<div class="loading">Đang tìm trong toàn bộ thư viện…</div>' : hits.length ? `<p class="mut" style="margin:0">${hits.length} tệp có “${esc(lastQ)}”</p>${hits.map(h => `<div class="hit"><a href="${esc(h.url)}" data-pv="${esc(h.id)}" target="_blank" rel="noopener"><b>${esc(h.name)}</b></a>${h.page ? ` <span class="tag">tr. ${h.page}</span>` : ''}<br><small class="mut">${esc(h.path || '')}</small>${h.snippet ? `<p>${esc(h.snippet.replace(/\[Trang \d+\]/g, ' '))}</p>` : ''}</div>`).join('')}` : `<p class="mut">Không tìm thấy “${esc(lastQ)}”. Bản scan chưa OCR và bản vẽ không tra cứu chữ được.</p>`;
 }
 A.register('thu-vien', {async render(el){
   await A.script('assets/extract.js');
@@ -87,23 +111,29 @@ A.register('thu-vien', {async render(el){
   if(!window.QT2_SCRIPT_V){ W.innerHTML = '<div class="loading">Đang kết nối Google Drive…</div>'; for(let i = 0; i < 100 && !window.QT2_SCRIPT_V; i++) await new Promise(r => setTimeout(r, 200)); if(!el.isConnected) return; }
   if(!L.ok){ W.innerHTML = `<section class="panel"><h2>Cần cập nhật Apps Script (Code.gs phiên bản 2)</h2><p>Kho dữ liệu vẫn chạy bình thường. Để tải tệp không giới hạn dung lượng và xem thư viện: mở Google Sheet “QT2 Contract Desk – dữ liệu chung” → Extensions → Apps Script → dán đè Code.gs mới → Lưu → Deploy → Manage deployments → bút chì → Version: New version → Deploy, cấp quyền khi được hỏi. Sau đó tải lại trang này.</p></section>`; return; }
   W.innerHTML = `<div class="grid"><section class="panel c9" id="drop"><header><nav id="crumbs" class="crumbs"></nav><span class="sp"></span><small class="mut" id="libsum"></small></header>
-    <div class="row"><label class="btn pri">⬆ Tải tệp lên<input type="file" id="fin" multiple hidden></label><label class="btn">📁 Tải cả thư mục<input type="file" id="din" webkitdirectory multiple hidden></label><button class="btn" id="nd">+ Thư mục mới</button><button class="btn" id="rf" title="Tải lại">⟳</button><span style="flex:1"></span><input class="f" id="lf" placeholder="Lọc theo tên trong thư mục này" style="width:230px"><a class="btn" id="drv" target="_blank" rel="noopener">Mở trên Drive ↗</a></div>
+    <div class="row"><label class="btn pri">⬆ Tải tệp lên<input type="file" id="fin" multiple hidden></label><label class="btn">📁 Tải cả thư mục<input type="file" id="din" webkitdirectory multiple hidden></label><button class="btn" id="nd">+ Thư mục mới</button><button class="btn" id="rf" title="Tải lại">⟳</button><label class="row" style="gap:6px;font-size:13.5px;cursor:pointer" title="PDF scan & ảnh JPG lớn được nén về ~150 dpi, giữ màu"><input type="checkbox" id="cmp" ${A.ls.get('lib.compress', true) ? 'checked' : ''}> Nén bản scan</label><span style="flex:1"></span><input class="f" id="lf" placeholder="Lọc theo tên trong thư mục này" style="width:230px"><a class="btn" id="drv" target="_blank" rel="noopener">Mở trên Drive ↗</a></div>
     <div id="libt" class="tbox" style="max-height:66vh"></div><div class="dropmask">Thả để tải lên thư mục này</div></section>
    <aside class="c3" style="display:flex;flex-direction:column;gap:12px">
     <section class="panel"><header><h2>Tìm trong nội dung</h2></header><form id="sf" class="row"><input class="f" id="sq" placeholder="VD: Hold point, retention, 4.4…" style="flex:1"><button class="btn pri">Tìm</button></form><div id="libs" class="hits"></div></section>
+    <section class="panel" id="libquota" hidden></section>
     <section class="panel"><header><h2>Đang tải lên</h2></header><div id="libq"></div></section>
     <section class="panel"><header><h2>Lưu ý</h2></header><ul class="notes">
+     <li><b>Nén bản scan</b> (bật mặc định): PDF scan và ảnh JPG lớn được chuyển về ~150 dpi, giữ màu – mộc đỏ, chữ ký vẫn rõ, nhẹ đi 3–8 lần. PDF có chữ giữ nguyên. Bỏ tích khi cần giữ độ nét gốc (bản vẽ chi tiết).</li>
      <li>Tệp lớn được chia nhỏ 8 MB/lần gửi – chỉ giới hạn bởi dung lượng Google Drive. Đừng đóng trang khi đang tải.</li>
      <li>PDF/Word/Excel được đọc chữ ngay trên máy để tra cứu. Bản scan và ảnh: bấm “Đọc chữ (OCR)”. Bản vẽ giữ nguyên để mở xem.</li>
      <li><b>Part V</b>: tải vào thư mục “Part V” rồi nhắn Claude “đã nạp Part V” – Claude đọc từ Drive, phân tích và cập nhật dữ liệu tra cứu, ma trận, cảnh báo.</li>
      <li>Thư mục rất lớn (nhiều GB): kéo thẳng vào thư mục này trên Google Drive (nút “Mở trên Drive”) – trang tự hiện tệp.</li>
      <li>Đồng nghiệp mở được tệp khi thư mục gốc đã được chia sẻ cho email của họ trên Drive.</li></ul></section></aside></div>`;
   const parent = () => cur ? cur.id : '';
-  const enqueue = arr => { if(!arr.length) return; A.libEnqueue(arr.map(x => ({file:x.file, rel:x.rel, base:crumbs.slice(1).map(c => c.name).join('/')})), parent()); A.toast(`Đã xếp ${arr.length} tệp vào hàng chờ tải lên`); };
+  const enqueue = async arr => { if(!arr.length) return;
+    if(cur){ const have = new Set(cur.items.filter(i => i.t === 'f').map(i => i.name + '|' + i.size)); const dup = arr.filter(x => !x.rel && have.has(x.file.name + '|' + x.file.size)); if(dup.length){ arr = arr.filter(x => !dup.includes(x)); A.toast(`Bỏ qua ${dup.length} tệp đã có (trùng tên và dung lượng): ${dup.slice(0, 3).map(x => x.file.name).join(', ')}${dup.length > 3 ? '…' : ''}`, 5000); if(!arr.length) return; } }
+    const total = arr.reduce((s, x) => s + x.file.size, 0);
+    if(quota && quota.limit && total > quota.limit - quota.used && !await A.confirm(`Bộ tệp nặng ${A.fmtSize(total)} nhưng Drive chỉ còn ${A.fmtSize(quota.limit - quota.used)}. Bật “Nén bản scan” có thể giảm 3–8 lần với PDF scan. Vẫn tải lên? Tệp nào vượt dung lượng sẽ báo lỗi.`, 'Vẫn tải lên')) return; A.libEnqueue(arr.map(x => ({file:x.file, rel:x.rel, base:crumbs.slice(1).map(c => c.name).join('/')})), parent()); A.toast(`Đã xếp ${arr.length} tệp vào hàng chờ tải lên`); };
   A.$('#fin', el).onchange = e => { enqueue([...e.target.files].map(file => ({file, rel:''}))); e.target.value = ''; };
   A.$('#din', el).onchange = e => { enqueue([...e.target.files].map(file => ({file, rel:(file.webkitRelativePath || '').split('/').slice(0, -1).join('/')}))); e.target.value = ''; };
   A.$('#nd', el).onclick = async () => { const n = prompt('Tên thư mục mới'); if(!n) return; try{ await L.mkdir(parent(), n.trim()); load(parent(), true); }catch(e){ A.toast('Lỗi: ' + (e.message || e.code)); } };
-  A.$('#rf', el).onclick = () => load(parent());
+  A.$('#rf', el).onclick = () => { load(parent()); loadQuota(); };
+  A.$('#cmp', el).onchange = e => A.ls.set('lib.compress', e.target.checked);
   A.$('#lf', el).oninput = e => { filter = e.target.value; paintT(); };
   A.$('#drv', el).onclick = e => { const u = cur && crumbs.length > 1 ? `https://drive.google.com/drive/folders/${cur.id}` : rootUrl; if(!u){ e.preventDefault(); return; } e.currentTarget.href = u; };
   A.$('#sf', el).onsubmit = async e => { e.preventDefault(); lastQ = A.$('#sq', el).value.trim(); if(!lastQ) return; hits = 'loading'; paintHits(); try{ hits = (await L.search(lastQ)).hits || []; }catch(err){ hits = []; A.toast('Tìm lỗi: ' + (err.message || err.code)); } paintHits(); };
@@ -111,6 +141,6 @@ A.register('thu-vien', {async render(el){
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
   drop.addEventListener('dragleave', e => { if(!drop.contains(e.relatedTarget)) drop.classList.remove('drag'); });
   drop.addEventListener('drop', async e => { e.preventDefault(); drop.classList.remove('drag'); enqueue(await A.droppedFiles(e.dataTransfer)); });
-  load(crumbs[crumbs.length - 1].id); paintQ(); paintHits();
+  load(crumbs[crumbs.length - 1].id); paintQ(); paintHits(); loadQuota();
 }});
 }
