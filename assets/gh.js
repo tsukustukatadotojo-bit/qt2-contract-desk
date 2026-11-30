@@ -120,6 +120,14 @@ function sheetDb(url){
     trash: id => post({action:'trash', id}),
     search: q => post({action:'search', q}),
     quota: () => (window.QT2_SCRIPT_V || 1) >= 3 ? post({action:'quota'}) : Promise.resolve(null),
+    get canStream(){ return (window.QT2_SCRIPT_V || 1) >= 4; },
+    meta: id => post({action:'fileMeta', id}),
+    async download(id, size, onProg){
+      const CHD = 6 * 1024 * 1024, parts = [], n = Math.max(1, Math.ceil(size / CHD)); let got = 0, next = 0;
+      const one = async () => { while(next < n){ const i = next++; const r = await retry(() => post({action:'fileChunk', id, start:i * CHD, len:CHD})); const bin = atob(r.b64); const u = new Uint8Array(bin.length); for(let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); parts[i] = u; got += u.length; onProg && onProg(Math.min(1, got / (size || got))); } };
+      await Promise.all([one(), one(), one()]);
+      return new Blob(parts);
+    },
     ocr: f => post({action:'ocr', fileId:f.id, name:f.name, path:f.path || '', url:f.url || ''}),
     readText: (fileId, from, len) => post({action:'readText', fileId, from, len}),
     saveText: (f, text) => retry(() => post({action:'saveText', fileId:f.id, name:f.name, path:f.path || '', url:f.url || '', text})),

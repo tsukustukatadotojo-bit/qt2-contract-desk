@@ -58,9 +58,48 @@ function paintQ(){
   const c = document.getElementById('qclear'); if(c) c.onclick = () => { Q.length = 0; paintQ(); };
 }
 /* in-page viewer: Drive renders PDF, Word, Excel, PowerPoint, images… without downloading */
-A.preview = f => {
-  const m = A.modal({title:f.name, wide:true, body:`<iframe src="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview" style="width:100%;height:76vh;border:0;border-radius:8px;background:var(--soft)" allow="autoplay" title="${esc(f.name)}"></iframe><p class="mut" style="margin:6px 0 0">Nếu khung trống hoặc đòi đăng nhập: thư mục Drive chưa được chia sẻ cho tài khoản Google đang dùng.</p>`, foot:`<a class="btn" href="${esc(f.url)}" target="_blank" rel="noopener">Mở tab mới ↗</a><span style="flex:1"></span><button class="btn pri" data-x>Đóng</button>`});
+const VCACHE = new Map();
+A.preview = async f => {
+  const L = lib();
+  const drive = `<a class="btn" href="${esc(f.url || ('https://drive.google.com/file/d/' + f.id + '/view'))}" target="_blank" rel="noopener">Mở bằng Google Drive ↗</a>`;
+  const m = A.modal({title:f.name || 'Tài liệu', wide:true, body:`<div id="pvb" style="min-height:60vh;display:flex;flex-direction:column;gap:8px"><div class="loading">Đang mở tài liệu…</div></div>`, foot:`${drive}<span style="flex:1"></span><span id="pvdl"></span><button class="btn pri" data-x>Đóng</button>`});
   const d = m.el.querySelector('.modal'); if(d) d.style.maxWidth = '1240px';
+  const box = m.el.querySelector('#pvb');
+  if(!L || !L.canStream){
+    box.innerHTML = `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview" style="width:100%;height:74vh;border:0;border-radius:8px;background:var(--soft)" title="${esc(f.name || '')}"></iframe><p class="mut" style="margin:0">Nếu khung hiện “Allow Google Drive access to your necessary cookies” hoặc đứng ở trạng thái đang tải: bấm “Mở bằng Google Drive” ở dưới. Cập nhật Code.gs phiên bản 4 để xem trực tiếp trong trang, không cần cookie hay quyền Drive.</p>`;
+    return;
+  }
+  try{
+    let meta = f.size && f.mime ? f : await L.meta(f.id);
+    const name = meta.name || f.name || '', size = meta.size || 0, mime = meta.mime || '';
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if(/google-apps/.test(mime)){ box.innerHTML = `<div class="empty">Đây là tệp Google (Docs/Sheets) – mở bằng Google Drive.</div>`; return; }
+    const known = /^(pdf|png|jpe?g|gif|webp|bmp|svg|docx|xlsx|xlsm|xls|csv|txt|md|json|xml|html?)$/.test(ext);
+    if(!known){ box.innerHTML = `<div class="empty">Định dạng .${esc(ext)} không xem trực tiếp được trên trình duyệt (bản vẽ CAD, tệp nén…).<br>Bấm “Mở bằng Google Drive” hoặc tải về.</div>`; return; }
+    if(size > 150e6 && !await A.confirm(`Tệp nặng ${A.fmtSize(size)} – tải để xem có thể mất vài phút. Tiếp tục?`, 'Tiếp tục')){ box.innerHTML = '<div class="empty">Đã hủy. Có thể mở bằng Google Drive.</div>'; return; }
+    let blob = VCACHE.get(f.id);
+    if(!blob){
+      box.innerHTML = `<div style="margin:auto;width:min(420px,90%)"><p style="margin:0 0 6px">Đang tải ${esc(name)} (${A.fmtSize(size)})…</p><div class="bar"><i id="pvp" style="width:0%"></i></div></div>`;
+      blob = await L.download(f.id, size, p => { const e = m.el.querySelector('#pvp'); if(e) e.style.width = Math.round(p * 100) + '%'; });
+      if(blob.size < 80e6){ VCACHE.set(f.id, blob); if(VCACHE.size > 6) VCACHE.delete(VCACHE.keys().next().value); }
+    }
+    if(!m.el.isConnected) return;
+    const typed = new Blob([blob], {type: ext === 'pdf' ? 'application/pdf' : /^(png|jpe?g|gif|webp|bmp)$/.test(ext) ? 'image/' + (ext === 'jpg' ? 'jpeg' : ext) : ext === 'svg' ? 'image/svg+xml' : (mime || 'application/octet-stream')});
+    const url = URL.createObjectURL(typed);
+    m.el.querySelector('#pvdl').innerHTML = `<a class="btn" href="${url}" download="${esc(name)}">⬇ Tải về</a>`;
+    if(ext === 'pdf') box.innerHTML = `<iframe src="${url}" style="width:100%;height:76vh;border:0;border-radius:8px" title="${esc(name)}"></iframe>`;
+    else if(/^(png|jpe?g|gif|webp|bmp|svg)$/.test(ext)) box.innerHTML = `<div style="overflow:auto;max-height:76vh;text-align:center"><img src="${url}" alt="${esc(name)}" style="max-width:100%;cursor:zoom-in" onclick="this.style.maxWidth=this.style.maxWidth?'':'none'"></div>`;
+    else if(ext === 'docx'){ await A.script('assets/vendor/mammoth.browser.min.js'); const r = await window.mammoth.convertToHtml({arrayBuffer:await blob.arrayBuffer()}); box.innerHTML = `<div class="docview" style="overflow:auto;max-height:76vh;padding:16px 22px;background:#fff;color:#111;border-radius:8px;line-height:1.5">${r.value}</div>`; }
+    else if(/^(xlsx|xlsm|xls|csv)$/.test(ext)){
+      await A.script(App.xlsxSrc());
+      const wb = window.XLSX.read(await blob.arrayBuffer(), {type:'array'});
+      const show = n => { box.querySelector('#xs').innerHTML = window.XLSX.utils.sheet_to_html(wb.Sheets[n], {editable:false}); box.querySelectorAll('[data-sh]').forEach(b => b.classList.toggle('on', b.dataset.sh === n)); };
+      box.innerHTML = `<div class="chips">${wb.SheetNames.map(n => `<button class="chip" data-sh="${esc(n)}">${esc(n)}</button>`).join('')}</div><div id="xs" class="xlview" style="overflow:auto;max-height:70vh;background:#fff;color:#111;border-radius:8px"></div>`;
+      box.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => show(b.dataset.sh)); show(wb.SheetNames[0]);
+    }
+    else if(/^(txt|md|json|xml|csv|html?)$/.test(ext)) box.innerHTML = `<pre style="overflow:auto;max-height:76vh;white-space:pre-wrap;margin:0">${esc((await blob.text()).slice(0, 2e6))}</pre>`;
+    m.el.addEventListener('click', e => { if(e.target.closest('[data-x]')) setTimeout(() => URL.revokeObjectURL(url), 60000); });
+  }catch(e){ box.innerHTML = `<div class="empty">Không mở được: ${esc(e.message || e.code || e)}<br>Bấm “Mở bằng Google Drive”.</div>`; }
 };
 let quota = null;
 async function loadQuota(){ try{ const q = await lib().quota(); if(q && q.ok){ quota = q; paintQuota(); } }catch(e){} }

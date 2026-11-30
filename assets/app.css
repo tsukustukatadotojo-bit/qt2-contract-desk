@@ -171,3 +171,4 @@ table.lib tr.dir{cursor:pointer}table.lib tr.dir:hover td{background:var(--teal2
 tr.dim td{opacity:.62}
 .uppill{position:fixed;right:16px;bottom:16px;z-index:60;border:0;border-radius:22px;background:var(--teal);color:#fff;padding:10px 16px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.2);cursor:pointer}
 details summary{cursor:pointer;color:var(--teal)}
+.xlview table{border-collapse:collapse;font-size:12.5px}.xlview td{border:1px solid #ddd;padding:3px 6px;white-space:nowrap}.docview table{border-collapse:collapse}.docview td,.docview th{border:1px solid #ccc;padding:4px 6px}.docview img{max-width:100%}

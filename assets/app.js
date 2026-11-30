@@ -195,6 +195,7 @@ App.tasks = () => {
   App.list('tasks').forEach(t => out.push({...t, key:'u-'+t.id, src:'user', done:!!t.done}));
   return out;
 };
+App.xlsxSrc = () => window.QT2_CONFIG ? 'assets/vendor/xlsx.full.min.js' : 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 App.oblDue = (o, B) => { B = B || App.base(); const b = B[o.base]; if(!b) return null; return o.unit === 'm' ? App.addMonths(b, o.off || 0) : App.addDays(b, o.off || 0); };
 App.oblParty = o => { const s = App.byId('oblstate', o.id); return (s && s.party) || o.party; };
 App.status = (due, done, win) => {

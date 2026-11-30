@@ -20,7 +20,7 @@ async function extract(file){
     return {text, pages:pdf.numPages, images, ab, mime:'application/pdf'};
   }
   if(name.endsWith('.docx')){ await A.script('assets/vendor/mammoth.browser.min.js'); const r = await window.mammoth.extractRawText({arrayBuffer:ab}); return {text:r.value}; }
-  if(/\.(xlsx|xlsm|xls)$/.test(name)){ await A.script('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); const wb = window.XLSX.read(ab, {type:'array'}); return {text:wb.SheetNames.map(s => `# Sheet ${s}\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[s], {blankrows:false})).join('\n\n')}; }
+  if(/\.(xlsx|xlsm|xls)$/.test(name)){ await A.script(App.xlsxSrc()); const wb = window.XLSX.read(ab, {type:'array'}); return {text:wb.SheetNames.map(s => `# Sheet ${s}\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[s], {blankrows:false})).join('\n\n')}; }
   if(/\.(txt|csv|md|json)$/.test(name)) return {text:new TextDecoder().decode(ab)};
   if(name.endsWith('.doc')) throw new Error('Định dạng .doc cũ chưa hỗ trợ – hãy lưu lại thành .docx hoặc .pdf');
   throw new Error('Chưa hỗ trợ định dạng này (dùng PDF, DOCX, XLSX, TXT)');

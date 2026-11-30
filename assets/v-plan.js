@@ -170,7 +170,7 @@ function oblView(box){
   box.querySelectorAll('[data-nt]').forEach(b => b.onclick = async () => { const id = b.dataset.nt, cur = A.byId('oblstate', id) || {}; const v = prompt('Ghi chú (người phụ trách, tình trạng, số văn bản…)', cur.note || ''); if(v === null) return; try{ await A.save('oblstate', id, {...A.strip(cur), note:v.trim()}); }catch(e){} });
   box.querySelectorAll('[data-tq]').forEach(b => b.onclick = () => { A.pendingQuery = b.dataset.tq; A.go('tra-cuu'); });
   A.$('#oxl', box).onclick = async () => {
-    await A.script('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    await A.script(App.xlsxSrc());
     const data = rows.map(r => ({'Nhóm':r.o.cat, 'Nghĩa vụ':r.o.title, 'Thời hạn (HĐ)':r.o.when, 'Hạn tính ra':r.due || (r.kind === 'recur' ? recurL[r.o.recur] : r.kind === 'stand' ? 'Thường xuyên' : r.kind === 'event' ? 'Theo sự kiện' : 'Cần ngày ' + (BN[r.o.base] || r.o.base)), 'Bên thực hiện':r.p, 'Căn cứ':r.o.ref, 'Trích dẫn':r.o.quote, 'Ghi chú':[r.o.note, r.note2].filter(Boolean).join(' | '), 'Đã xong':r.done ? 'x' : ''}));
     const ws = window.XLSX.utils.json_to_sheet(data); ws['!cols'] = [{wch:20}, {wch:70}, {wch:34}, {wch:14}, {wch:13}, {wch:28}, {wch:60}, {wch:50}, {wch:8}];
     const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'So nghia vu');

@@ -14,7 +14,7 @@ A.extractText = async (file, opt = {}) => {
     return {text, pages:pdf.numPages, scanned:clean.length < 80 * Math.min(n, 5)};
   }
   if(name.endsWith('.docx')){ await A.script('assets/vendor/mammoth.browser.min.js'); const r = await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()}); return {text:r.value}; }
-  if(/\.(xlsx|xlsm|xls)$/.test(name)){ await A.script('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); const wb = window.XLSX.read(await file.arrayBuffer(), {type:'array'}); return {text:wb.SheetNames.map(s => `# Sheet ${s}\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[s], {blankrows:false})).join('\n\n')}; }
+  if(/\.(xlsx|xlsm|xls)$/.test(name)){ await A.script(App.xlsxSrc()); const wb = window.XLSX.read(await file.arrayBuffer(), {type:'array'}); return {text:wb.SheetNames.map(s => `# Sheet ${s}\n` + window.XLSX.utils.sheet_to_csv(wb.Sheets[s], {blankrows:false})).join('\n\n')}; }
   if(/\.(txt|csv|md|json|xml|html?)$/.test(name)) return {text:await file.text()};
   return {text:'', unsupported:true, scanned:/\.(jpe?g|png|tiff?|bmp|gif|webp|heic)$/.test(name)};
 };
