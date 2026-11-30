@@ -78,7 +78,7 @@ A.compressFile = async (file, opt = {}) => {
   const dpi = opt.dpi || 150, q = opt.quality || 0.72, name = file.name || '';
   const keep = note => ({file, before:file.size, after:file.size, note});
   try{
-    if(/\.pdf$/i.test(name) && file.size > 1.5e6){
+    if(/\.pdf$/i.test(name) && file.size > 1.5e6 && file.size < 300e6){
       await A.script('assets/vendor/pdf.min.js'); await A.script('assets/vendor/pdf-lib.min.js');
       const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = 'assets/vendor/pdf.worker.min.js';
       const src = await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;

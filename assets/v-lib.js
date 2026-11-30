@@ -25,7 +25,7 @@ async function run(){
       const r = await lib().upload(up, it.parentId, it.rel, p => { it.p = p; paintQ(); });
       it.id = r.id; it.url = r.url;
       const meta = {id:r.id, name:it.file.name, path:[it.base, it.rel].filter(Boolean).join('/'), url:r.url};
-      if(TXT.test(it.file.name) && it.file.size < 250e6){
+      if(TXT.test(it.file.name) && it.file.size < 150e6){
         it.st = 'đọc chữ'; paintQ();
         const pre = it.txt ? it.txt + ' · ' : '';
         try{ const x = await A.extractText(it.file); if(x.text && x.text.replace(/\s|\[Trang \d+\]/g, '').length > 40){ await lib().saveText(meta, x.text); it.txt = pre + (x.pages ? `${x.pages} trang` : 'có chữ'); } else it.txt = pre + 'scan – cần OCR'; }catch(e){ it.txt = pre + 'không đọc được chữ'; }
@@ -126,7 +126,18 @@ A.register('thu-vien', {async render(el){
      <li>Đồng nghiệp mở được tệp khi thư mục gốc đã được chia sẻ cho email của họ trên Drive.</li></ul></section></aside></div>`;
   const parent = () => cur ? cur.id : '';
   const enqueue = async arr => { if(!arr.length) return;
-    if(cur){ const have = new Set(cur.items.filter(i => i.t === 'f').map(i => i.name + '|' + i.size)); const dup = arr.filter(x => !x.rel && have.has(x.file.name + '|' + x.file.size)); if(dup.length){ arr = arr.filter(x => !dup.includes(x)); A.toast(`Bỏ qua ${dup.length} tệp đã có (trùng tên và dung lượng): ${dup.slice(0, 3).map(x => x.file.name).join(', ')}${dup.length > 3 ? '…' : ''}`, 5000); if(!arr.length) return; } }
+    if(cur){
+      /* skip files already in Drive at the same relative path (also inside sub-folders) – lets an interrupted folder upload resume */
+      const have = new Set(cur.items.filter(i => i.t === 'f').map(i => i.name));
+      const tops = [...new Set(arr.filter(x => x.rel).map(x => x.rel.split('/')[0]))];
+      if(tops.length){
+        A.toast('Đang kiểm tra các tệp đã có trên Drive…', 2500);
+        const walk = async (id, path, depth) => { const j = await lib().ls(id); for(const it of j.items){ const pth = path ? path + '/' + it.name : it.name; if(it.t === 'f') have.add(pth); else if(depth < 12) await walk(it.id, pth, depth + 1); } };
+        try{ for(const t of tops){ const d = cur.items.find(i => i.t === 'd' && i.name === t); if(d) await walk(d.id, t, 0); } }catch(e){ console.warn('dedupe', e); }
+      }
+      const dup = arr.filter(x => have.has((x.rel ? x.rel + '/' : '') + x.file.name));
+      if(dup.length){ arr = arr.filter(x => !dup.includes(x)); A.toast(`Bỏ qua ${dup.length} tệp đã có trên Drive (cùng tên, cùng thư mục) – chỉ tải ${arr.length} tệp còn thiếu.`, 6000); if(!arr.length) return; }
+    }
     const total = arr.reduce((s, x) => s + x.file.size, 0);
     if(quota && quota.limit && total > quota.limit - quota.used && !await A.confirm(`Bộ tệp nặng ${A.fmtSize(total)} nhưng Drive chỉ còn ${A.fmtSize(quota.limit - quota.used)}. Bật “Nén bản scan” có thể giảm 3–8 lần với PDF scan. Vẫn tải lên? Tệp nào vượt dung lượng sẽ báo lỗi.`, 'Vẫn tải lên')) return; A.libEnqueue(arr.map(x => ({file:x.file, rel:x.rel, base:crumbs.slice(1).map(c => c.name).join('/')})), parent()); A.toast(`Đã xếp ${arr.length} tệp vào hàng chờ tải lên`); };
   A.$('#fin', el).onchange = e => { enqueue([...e.target.files].map(file => ({file, rel:''}))); e.target.value = ''; };
