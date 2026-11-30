@@ -50,7 +50,7 @@ App.onChange = fn => { App.listeners.add(fn); return () => App.listeners.delete(
 const emit = () => { App.listeners.forEach(f => { try{ f(); }catch(e){ console.error(e); } }); updateBadges(); };
 
 /* ---------- data store ---------- */
-const COLS = ['hsnl','contracts','claims','taskstate','tasks','checks','pkgstate','decisions','techpoints','docs','negosum','rfq','letters'];
+const COLS = ['hsnl','contracts','claims','taskstate','tasks','checks','pkgstate','decisions','techpoints','docs','negosum','rfq','letters','oblstate'];
 App.cfg = {};
 App.list = name => App.store[name] || [];
 App.byId = (name, id) => App.list(name).find(x => x.id === id);
@@ -119,8 +119,10 @@ App.stateKey = k => k.replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
 App.base = () => {
   const f = (App.data.plan && App.data.plan.fixed) || {};
   const c = App.cfg || {};
+  const ob = (App.data.obl && App.data.obl.bases) || {};
   return {SIGN:f.SIGN, CD:f.CD, PT1:f.PT1, COD1:f.COD1, COD2:f.COD2, ED:c.ed || null, KOM:c.kom || null,
-          CONSTR:c.constr || f.CD, COMM:c.comm || App.addMonths(f.FIRE1, -6), SHIP1:c.ship1 || f.SHIP1};
+          CONSTR:c.constr || f.CD, COMM:c.comm || App.addMonths(f.FIRE1, -6), SHIP1:c.ship1 || f.SHIP1,
+          LOA:ob.LOA || null, SITE:ob.SITE || null, TOC1:f.COD1, TOC2:f.COD2, DLP1:f.COD1 ? App.addMonths(f.COD1, 24) : null, DLP2:f.COD2 ? App.addMonths(f.COD2, 24) : null};
 };
 
 /* ---------- task engine ---------- */
@@ -177,9 +179,24 @@ App.tasks = () => {
         ref:'PL4', how:`${s.copies} – mục đích ${s.purpose || '—'} (${({A:'phê duyệt',I:'thông tin',R:'lưu hồ sơ'})[s.purpose] || ''})`, done:App.done(key)});
     });
   }
+  (App.data.obl ? App.data.obl.items : []).forEach(o => {
+    if(o.dup || o.base === 'STAND') return;
+    const party = App.oblParty(o);
+    if(o.recur){
+      if(!['monthly','weekly','quarterly'].includes(o.recur)) return;
+      const r = recurOcc(o, today); if(!r) return; const key = `obl-${o.id}@${r.period}`;
+      out.push({id:o.id, key, src:'obl', cat:o.cat, title:o.title, ref:o.ref, note:o.note, how:o.when, party, recur:o.recur, due:r.due, done:App.done(App.stateKey(key)), recurLabel:{monthly:'Hằng tháng',weekly:'Hằng tuần',quarterly:'Hằng quý'}[o.recur]});
+      return;
+    }
+    if(!o.base) return;
+    const due = App.oblDue(o, B), key = 'obl-' + o.id;
+    out.push({id:key, key, src:'obl', cat:o.cat, title:o.title, ref:o.ref, note:o.note, how:o.when, party, due, need:due ? null : o.base, done:App.done(key)});
+  });
   App.list('tasks').forEach(t => out.push({...t, key:'u-'+t.id, src:'user', done:!!t.done}));
   return out;
 };
+App.oblDue = (o, B) => { B = B || App.base(); const b = B[o.base]; if(!b) return null; return o.unit === 'm' ? App.addMonths(b, o.off || 0) : App.addDays(b, o.off || 0); };
+App.oblParty = o => { const s = App.byId('oblstate', o.id); return (s && s.party) || o.party; };
 App.status = (due, done, win) => {
   if(done) return 'done'; if(!due) return 'na';
   const n = App.diff(App.today(), due); win = win ?? (App.cfg.window || 14);
@@ -384,6 +401,7 @@ async function boot(){
   const main = document.createElement('main'); main.tabIndex = -1; document.body.appendChild(main);
   window.addEventListener('hashchange', route);
   try{ App.data.plan = await App.json('plan.json'); App.data.contract = await App.json('contract.json'); }catch(e){ console.error(e); }
+  try{ App.data.obl = await App.json('obl.json'); }catch(e){ console.warn('obl', e); }
   initDb();
   route();
   updateBadges();
