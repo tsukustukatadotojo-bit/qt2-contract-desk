@@ -62,3 +62,10 @@ Tiêu chí đánh giá hồ sơ năng lực theo mẫu CĐT (Attachment III.10 �
 - Hợp đồng: số HĐ, tên công việc, đối tác + MST, loại, bên ký, giá trị chưa/gồm VAT, ngày ký, hạn thanh toán và loại ngày, tạm ứng, thu hồi, giữ lại, thời gian thực hiện, phạt, bảo hành, bảo lãnh (kèm hạn nộp), tờ trình. Có cùng số HĐ thì cập nhật, liệt kê chỗ khác với web.
 - Bản scan / ảnh: web nhận dạng chữ tiếng Việt ngay trong trình duyệt (Tesseract, `assets/vendor/tess/`), không gửi file ra ngoài.
 - NTP › Sổ hợp đồng › **Danh sách hợp đồng NTP**: bảng như trang “Danh sách NTP”, mỗi dòng có file hợp đồng; bấm dòng để xem chi tiết. Mã nguồn: `assets/hub-files.js`.
+
+## Tải lên không giới hạn, lọc trùng theo nội dung, báo file lỗi (12/2026)
+
+- Không giới hạn dung lượng: file lớn được gửi lên Drive từng phần 8 MB (đã bỏ các giới hạn 20 MB / 25 MB cũ).
+- Lọc trùng theo **nội dung** (mã băm SHA-256 của file; file > 256 MB băm theo dung lượng + đầu/giữa/cuối), không theo tên: file đã có thì dùng lại bản đã lưu, không tải lại; trong file nén lọc theo CRC32 + dung lượng. Danh sách mã băm lưu ở bảng `filehash`.
+- Dòng dữ liệu trùng nội dung (cùng file gốc, cùng số hiệu, hoặc các cột chính giống hệt) được gộp vào dòng đã có thay vì thêm mới.
+- File không tải lên được hiện ở khung đỏ góc dưới (tên, dung lượng, lý do) với nút **Thử lại**, và ghi vào nhật ký tải lên.

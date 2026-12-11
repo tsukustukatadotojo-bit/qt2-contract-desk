@@ -291,18 +291,60 @@ const inputFor = (f, v, fixed) => {
 };
 const itemRow = (f, x = {}) => `<tr>${f.cols.map(c => `<td>${c.t === 'chk' ? `<input type="checkbox" data-k="${c.k}" ${x[c.k] ? 'checked' : ''}>` : c.t === 'sel' ? `<select class="f" data-k="${c.k}"><option></option>${c.opts.map(o => `<option ${x[c.k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input class="f" data-k="${c.k}" type="${c.t === 'date' ? 'date' : 'text'}" value="${esc(x[c.k] || '')}">`}</td>`).join('')}<td><button type="button" class="btn sm ghost" data-rmi>✕</button></td></tr>`;
 
-A.uploadFiles = async (files, folder) => {
-  const out = [];
+/* ---------- tải file lên Thư viện: không giới hạn dung lượng (chia 8 MB/lần), lọc trùng theo NỘI DUNG (mã băm SHA-256), báo file lỗi ---------- */
+if(!A.COLS.includes('filehash')) A.COLS.push('filehash');
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+A.fileHash = async file => {
+  if(!(window.crypto && crypto.subtle) || !file || !file.size) return '';
+  if(file.size <= 256e6) return hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+  const M = 8e6, parts = [file.slice(0, M), file.slice(Math.floor(file.size / 2) - M / 2, Math.floor(file.size / 2) + M / 2), file.slice(file.size - M)];
+  const buf = await new Blob([String(file.size), ...parts]).arrayBuffer(); return 'L' + hex(await crypto.subtle.digest('SHA-256', buf)).slice(1);
+};
+A.hashKey = h => h ? h.slice(0, 40) : '';
+A.knownFile = h => h ? A.byId('filehash', A.hashKey(h)) : null;
+const FAILS = [];
+A.reportFailed = list => {
+  list.forEach(x => { if(!FAILS.some(y => y.file === x.file)) FAILS.push(x); A.logUpload && A.logUpload({name:x.name, table:'', label:'Không tải lên được', rows:0, failed:true, note:x.why}); });
+  let bar = document.getElementById('failbar'); if(!bar){ bar = document.createElement('div'); bar.id = 'failbar'; document.body.appendChild(bar); }
+  const paint = () => { if(!FAILS.length){ bar.remove(); return; }
+    bar.innerHTML = `<div class="fb-h"><b>Không tải lên được ${FAILS.length} file</b><span class="sp"></span><button class="btn sm pri" data-rt>Thử lại</button><button class="btn sm" data-cl>Đóng</button></div><div class="fb-l">${FAILS.map(x => `<div><b>${A.esc(x.name)}</b> <small class="mut">${A.fmtSize ? A.fmtSize(x.size) : x.size + ' B'} · ${A.esc(x.folder || '')}</small><br><small class="red">${A.esc(x.why || 'Lỗi không rõ')}</small></div>`).join('')}</div>`;
+    bar.querySelector('[data-cl]').onclick = () => { FAILS.length = 0; paint(); };
+    bar.querySelector('[data-rt]').onclick = async () => { const L = FAILS.splice(0); paint(); const by = {}; L.forEach(x => (by[x.folder] = by[x.folder] || []).push(x.file)); for(const [f, files] of Object.entries(by)){ const r = await A.uploadFiles(files, f); if(r.length) A.toast(`Đã tải lên lại ${r.length}/${files.length} file`, 3500); } }; };
+  paint();
+};
+A.uploadFiles = async (files, folder, opt = {}) => {
+  const out = [], failed = [], dups = [];
   if(!files.length) return out;
-  if(!(window.QT2_LIB && window.QT2_LIB.ok)){ A.toast('Kho tệp (Google Drive) chưa sẵn sàng – hãy dán đường link thay vì tải tệp.', 4200); return out; }
+  if(!(window.QT2_LIB && window.QT2_LIB.ok)){ A.reportFailed(files.map(f => ({file:f, name:f.name, size:f.size, folder, why:'Kho tệp (Google Drive) chưa sẵn sàng – kiểm tra kết nối rồi bấm Thử lại'}))); return out; }
+  const seen = new Map();
   for(const file of files){
-    A.toast(`Đang tải lên ${file.name}…`, 2000);
-    try{ const r = await window.QT2_LIB.upload(file, '', 'Trang web/' + folder); out.push({name:file.name, url:r.url, id:r.id}); }
-    catch(e){ A.toast(`Không tải lên được ${file.name}: ${e.message || e}`, 4200); }
+    let h = ''; try{ h = await A.fileHash(file); }catch(e){}
+    if(h && seen.has(h)){ const o = seen.get(h); out.push({...o, name:file.name, dup:true, dupOf:o.name}); dups.push(`${file.name} = ${o.name}`); continue; }
+    const k = A.knownFile(h);
+    if(k && k.url){ const o = {name:file.name, url:k.url, id:k.fid, hash:h, size:file.size, dup:true, dupOf:k.name}; out.push(o); seen.set(h, o); dups.push(`${file.name} = ${k.name}${k.folder ? ' (' + k.folder + ')' : ''}`); continue; }
+    A.toast(`Đang tải lên ${file.name}${file.size > 8e6 ? ' (' + (A.fmtSize ? A.fmtSize(file.size) : '') + ')' : ''}…`, 2500);
+    try{ const r = await window.QT2_LIB.upload(file, '', 'Trang web/' + folder, opt.onProg); const o = {name:file.name, url:r.url, id:r.id, hash:h, size:file.size}; out.push(o); seen.set(h, o);
+      if(h) A.save('filehash', A.hashKey(h), {name:file.name, url:r.url, fid:r.id, size:file.size, folder, hash:h, at:new Date().toISOString()}).catch(() => {}); }
+    catch(e){ failed.push({file, name:file.name, size:file.size, folder, why:(e && (e.message || e.code)) || String(e)}); }
   }
+  if(dups.length && !opt.quiet) A.toast(`${dups.length} file trùng nội dung với file đã có – không tải lại, dùng bản đã lưu: ${dups.slice(0, 3).join('; ')}${dups.length > 3 ? '…' : ''}`, 6000);
+  if(failed.length) A.reportFailed(failed);
+  out.dups = dups; out.failed = failed;
   return out;
 };
 
+/* dòng trùng NỘI DUNG: cùng file gốc (mã băm / đường dẫn) hoặc cùng số hiệu, hoặc các cột chính giống hệt */
+A.findDup = (col, data, d) => {
+  d = d || A.DEFS[col] || {fields:[]}; const L = A.list(col).filter(r => r.id !== data.id); const n = v => A.normText(v);
+  const fk = (d.fields || []).filter(f => f.t === 'file').map(f => f.k).concat(['files']);
+  const fs = fk.flatMap(k => data[k] || []).filter(x => x && (x.hash || x.url));
+  if(fs.length){ const r = L.find(r => fk.some(k => (r[k] || []).some(y => fs.some(x => (x.hash && y.hash === x.hash) || (x.url && y.url === x.url))))); if(r) return r; }
+  const noK = ['no', 'ref', 'code'].find(k => data[k] && n(data[k]).length >= 3 && !/…|\.{3}/.test(data[k]));
+  if(noK){ const r = L.find(r => n(r[noK]) === n(data[noK]) && (!data.date || !r.date || r.date === data.date)); if(r) return r; }
+  const main = (d.fields || []).filter(f => (f.list || f.req) && !['file', 'items', 'checklist'].includes(f.t)).map(f => f.k);
+  if(main.length >= 2){ const sig = o => main.map(k => n(o[k])).join('|'); const s0 = sig(data); if(s0.replace(/\|/g, '').length > 6){ const r = L.find(r => sig(r) === s0); if(r) return r; } }
+  return null;
+};
 A.regEdit = (col, rec, fixed, preset) => {
   const d = A.DEFS[col]; rec = rec || {...(preset || {}), ...(fixed || {})};
   const isNew = !rec.id;
@@ -337,7 +379,9 @@ A.regEdit = (col, rec, fixed, preset) => {
     }
     const miss = grouped.find(f => f.req && !out[f.k]); if(miss) return A.toast(`Chưa nhập: ${miss.l}`);
     if(d.beforeSave) d.beforeSave(out, rec);
-    try{ await A.save(col, rec.id || null, {...A.strip(rec), ...out}); m.close(); A.toast('Đã lưu'); A.refresh(); }catch(e){}
+    let tid = rec.id || null, data = {...A.strip(rec), ...out};
+    if(!tid){ const dup = A.findDup(col, data, d); if(dup){ tid = dup.id; const ff = grouped.filter(f => f.t === 'file').map(f => f.k); data = {...A.strip(dup), ...Object.fromEntries(Object.entries(data).filter(([k, v]) => v !== '' && v !== null && v !== undefined && !ff.includes(k)))}; ff.forEach(k => { const L = (dup[k] || []).slice(); (out[k] || []).forEach(x => { if(!L.some(y => (x.url && y.url === x.url) || (x.hash && y.hash === x.hash))) L.push(x); }); data[k] = L; }); A.toast('Trùng nội dung với một dòng đã có – đã gộp vào dòng đó, không thêm dòng mới', 4500); } }
+    try{ await A.save(col, tid, data); m.close(); if(!(tid && !rec.id)) A.toast('Đã lưu'); A.refresh(); }catch(e){}
   };
   return m;
 };

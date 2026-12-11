@@ -79,8 +79,8 @@ async function dossier(){
         const assets = await claude.use('assets').catch(() => null);
         if(!assets) return A.toast('Đã lưu thông tin. Tệp gốc chưa được lưu (chưa có kho tệp).', 4000);
         const files = [...((A.byId('hsnl', id) || h).files || [])]; let skipped = 0;
-        for(const x of list){ if(x.file.size > 25e6){ skipped++; continue; } try{ const r = await assets.upload(x.file); files.push({name:x.file.name, url:r.url, id:r.id, size:x.file.size}); }catch(e){ skipped++; } }
-        await A.patch('hsnl', id, {files}); A.toast(`Đã lưu ${files.length} tệp${skipped ? `, bỏ qua ${skipped} tệp quá lớn – dùng bản web của phòng (Drive) cho tệp lớn` : ''}.`, 4500);
+        for(const x of list){ try{ const r = await assets.upload(x.file); files.push({name:x.file.name, url:r.url, id:r.id, size:x.file.size}); }catch(e){ skipped++; A.reportFailed && A.reportFailed([{file:x.file, name:x.file.name, size:x.file.size, folder:'Hồ sơ năng lực', why:e.message || String(e)}]); } }
+        await A.patch('hsnl', id, {files}); A.toast(`Đã lưu ${files.length} tệp${skipped ? `, ${skipped} tệp không tải lên được (xem thông báo góc dưới)` : ''}.`, 4500);
       }
     }});
   };

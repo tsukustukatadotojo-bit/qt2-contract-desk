@@ -51,7 +51,7 @@ A.readFile = async file => {
     await A.script('assets/vendor/jszip.min.js');
     const dec = b => { try{ return new TextDecoder('utf-8', {fatal:true}).decode(b); }catch(e){ return new TextDecoder('windows-1252').decode(b); } };
     const zip = await JSZip.loadAsync(file, {decodeFileName:dec});
-    const entries = []; zip.forEach((path, z) => entries.push({path:path.replace(/\/$/, ''), name:path.replace(/\/$/, '').split('/').pop(), dir:z.dir, size:(z._data && z._data.uncompressedSize) || 0, blob:() => z.async('blob')}));
+    const entries = []; zip.forEach((path, z) => entries.push({path:path.replace(/\/$/, ''), name:path.replace(/\/$/, '').split('/').pop(), dir:z.dir, size:(z._data && z._data.uncompressedSize) || 0, crc:z._data && z._data.crc32, blob:() => z.async('blob')}));
     return {kind:'zip', entries};
   }
   if(/\.(xlsx|xlsm|xls|csv)$/.test(n)){
@@ -205,17 +205,26 @@ A.openDocFile = async (file, data, opt = {}) => {
 
 /* ---------- nút “Tải file lên” chung: nhận nhiều file, tự chuyển vào đúng bảng ---------- */
 A.openUpload = () => {
-  const m = A.modal({title:'Tải file lên – web tự cập nhật bảng', wide:true, body:`<div class="dz up-dz" data-dz><b>Kéo thả file vào đây</b><span class="mut">Excel, CSV, P6 (.xer), PDF, Word, ảnh, file nén .zip</span><input type="file" multiple data-f hidden><button class="btn pri" data-pick>Chọn file</button></div><div class="stack2" data-l style="margin-top:10px"></div>`, foot:`<button class="btn" data-x>Đóng</button>`});
+  const m = A.modal({title:'Tải file lên – web tự cập nhật bảng', wide:true, body:`<div class="dz up-dz" data-dz><b>Kéo thả file vào đây</b><span class="mut">Excel, CSV, P6 (.xer), PDF, Word, ảnh, file nén .zip – không giới hạn dung lượng; file trùng nội dung được tự bỏ qua</span><input type="file" multiple data-f hidden><button class="btn pri" data-pick>Chọn file</button></div><div class="stack2" data-l style="margin-top:10px"></div>`, foot:`<button class="btn" data-x>Đóng</button>`});
   const L = $('[data-l]', m.el);
+  const seen = new Map();
   const add = async files => {
     for(const f of files){
       const row = document.createElement('div'); row.className = 'uprow'; row.innerHTML = `<div><b>${esc(f.name)}</b><small class="mut">Đang đọc…</small></div>`; L.appendChild(row);
+      let h = ''; try{ h = await A.fileHash(f); }catch(e){}
+      if(h && seen.has(h)){ row.innerHTML = `<div><b>${esc(f.name)}</b><small class="och">Trùng nội dung với “${esc(seen.get(h))}” trong lần tải này – bỏ qua</small></div>`; continue; }
+      if(h) seen.set(h, f.name);
+      const known = A.knownFile(h);
       try{
         const data = await A.readFile(f); const prof = A.matchProfile ? A.matchProfile(data) : null; const det = data.kind === 'sheet' && !prof ? A.detectFile(data) : null;
         const label = data.kind === 'xer' ? 'Tiến độ (file P6)' : data.kind === 'zip' ? `File nén – ${data.entries.filter(e => !e.dir).length} tệp` : prof ? prof.label : det && !det.weak ? A.SCHEMAS[det.schema].label : data.kind === 'text' ? 'Hồ sơ / văn bản' : 'Chưa nhận ra';
-        row.innerHTML = `<div><b>${esc(f.name)}</b><small class="mut">${esc(label)}</small></div><button class="btn sm pri">Mở</button>`;
+        row.innerHTML = `<div><b>${esc(f.name)}</b><small class="mut">${esc(label)}</small>${known ? `<small class="och">Nội dung giống hệt file “${esc(known.name)}” đã tải lên ${known.at ? A.fmt(known.at.slice(0, 10)) : 'trước đây'} – số liệu đã có trên web</small>` : ''}</div><button class="btn sm ${known ? '' : 'pri'}">${known ? 'Vẫn mở' : 'Mở'}</button>`;
         row.querySelector('button').onclick = () => { m.close(); if(data.kind === 'text') A.openDocFile(f, data); else if(data.kind === 'zip') A.openZip(f, data); else if(prof) A.openProfile(f, data, prof); else A.openImport(f, {target:det && det.schema}); };
-      }catch(e){ row.innerHTML = `<div><b>${esc(f.name)}</b><small class="red">Không đọc được: ${esc(e.message || e)}</small></div>`; }
+      }catch(e){
+        row.innerHTML = `<div><b>${esc(f.name)}</b><small class="red">Không đọc được nội dung (${esc(e.message || e)}) – đang lưu nguyên file vào Thư viện…</small></div>`;
+        const up = await A.uploadFiles([f], 'Tải lên');
+        row.querySelector('small').textContent = up.length ? `Không đọc được nội dung (${e.message || e}) – đã lưu nguyên file vào Thư viện` : 'Không đọc được và không tải lên được – xem thông báo góc dưới';
+      }
     }
   };
   const dz = $('[data-dz]', m.el), fi = $('[data-f]', m.el);

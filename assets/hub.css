@@ -154,3 +154,8 @@ table.book tr.bk td{background:var(--soft,#f3f6fb);border-top:2px solid var(--li
 .cfiles{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
 .cfiles .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 a.flink,span.flink{display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-size:12.5px}
+/* báo file không tải lên được */
+#failbar{position:fixed;right:16px;bottom:16px;z-index:9999;width:min(420px,calc(100vw - 32px));max-height:50vh;overflow:auto;background:var(--card,#fff);border:1px solid #f1b5b5;border-left:4px solid #d92d20;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px 12px}
+#failbar .fb-h{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+#failbar .fb-h .sp{flex:1}
+#failbar .fb-l>div{padding:6px 0;border-top:1px solid var(--line);word-break:break-word}

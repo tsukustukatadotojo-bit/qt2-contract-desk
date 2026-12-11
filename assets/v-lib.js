@@ -14,6 +14,12 @@ async function run(){
     const it = Q.find(x => x.st === 'chờ'); if(!it) break;
     it.st = 'đang tải'; paintQ();
     try{
+      let h = ''; try{ h = await A.fileHash(it.file); }catch(e){}
+      const k = A.knownFile && A.knownFile(h);
+      const twin = h && Q.find(x => x !== it && x.hash === h && x.url);
+      if(k || twin){ it.hash = h; it.url = (k && k.url) || twin.url; it.id = (k && k.fid) || twin.id; it.st = 'trùng'; it.txt = 'trùng nội dung với ' + ((k && k.name) || twin.file.name) + ' – không tải lại'; it.p = 1;
+        if(it.onEach) try{ await it.onEach(it, {id:it.id, name:it.file.name, url:it.url, dup:true}); }catch(e){} paintQ(); continue; }
+      it.hash = h;
       let up = it.file;
       if(A.ls.get('lib.compress', true) && /\.(pdf|jpe?g)$/i.test(it.file.name) && it.file.size > 1.5e6){
         it.st = 'đang nén'; paintQ();
@@ -24,6 +30,7 @@ async function run(){
       it.sent = up.size;
       const r = await lib().upload(up, it.parentId, it.rel, p => { it.p = p; paintQ(); });
       it.id = r.id; it.url = r.url;
+      if(h) A.save('filehash', A.hashKey(h), {name:it.file.name, url:r.url, fid:r.id, size:it.file.size, folder:[it.base, it.rel].filter(Boolean).join('/'), hash:h, at:new Date().toISOString()}).catch(() => {});
       const meta = {id:r.id, name:it.file.name, path:[it.base, it.rel].filter(Boolean).join('/'), url:r.url};
       if(TXT.test(it.file.name) && it.file.size < 150e6){
         it.st = 'đọc chữ'; paintQ();
@@ -32,7 +39,7 @@ async function run(){
       }
       it.st = 'xong'; it.p = 1;
       if(it.onEach) try{ await it.onEach(it, meta); }catch(e){ console.warn(e); }
-    }catch(e){ it.st = 'lỗi'; it.err = e.message || String(e.code || e); }
+    }catch(e){ it.st = 'lỗi'; it.err = e.message || String(e.code || e); A.reportFailed && A.reportFailed([{file:it.file, name:it.file.name, size:it.file.size, folder:'Thư viện/' + [it.base, it.rel].filter(Boolean).join('/'), why:it.err}]); }
     paintQ();
     if(!Q.some(x => x.st === 'chờ') && cur) load(cur.id, true);
   }

@@ -196,8 +196,8 @@ A.readDocFields = async (file, kind, def, prog) => {
 };
 
 /* ================= hộp “Thêm bằng file” ================= */
-A.addFromFile = ({title, kind, def, folder, onFields, manual, accept}) => {
-  const m = A.modal({title, wide:true, body:`<div class="dz up-dz" data-dz><b>Kéo thả file vào đây</b><span class="mut">Hợp đồng, thư, bảo lãnh, biên bản… (PDF, Word, Excel, ảnh). Web tự đọc và điền sẵn; file gốc được lưu để mở xem lại.</span><input type="file" multiple data-f hidden ${accept ? `accept="${accept}"` : ''}><button class="btn pri" data-pick>Chọn file</button></div>
+A.addFromFile = ({title, kind, def, folder, onFields, manual, accept, existing}) => {
+  const m = A.modal({title, wide:true, body:`<div class="dz up-dz" data-dz><b>Kéo thả file vào đây</b><span class="mut">Hợp đồng, thư, bảo lãnh, biên bản… (PDF, Word, Excel, ảnh) – không giới hạn dung lượng. Web tự đọc và điền sẵn; file gốc được lưu để mở xem lại; file trùng nội dung không tải lại.</span><input type="file" multiple data-f hidden ${accept ? `accept="${accept}"` : ''}><button class="btn pri" data-pick>Chọn file</button></div>
     <div data-st class="mut" style="margin-top:10px"></div>`, foot:`<button class="btn" data-x>Hủy</button>${manual ? '<button class="btn" data-man>Nhập tay (không có file)</button>' : ''}`});
   const st = $('[data-st]', m.el), fi = $('[data-f]', m.el), dz = $('[data-dz]', m.el);
   const go = async files => {
@@ -205,8 +205,13 @@ A.addFromFile = ({title, kind, def, folder, onFields, manual, accept}) => {
     const r = await A.readDocFields(files[0], kind, def, t => { st.textContent = t; });
     st.innerHTML = `Đang lưu file gốc vào Thư viện…`;
     let up = []; try{ up = await A.uploadFiles(files, folder || 'Tải lên'); }catch(e){}
+    const okN = new Set(up.map(x => x.name));
     const saved = up.length ? up : files.map(f => ({name:f.name, url:''}));
     m.close();
+    if(up.failed && up.failed.length) r.notes.unshift(`${up.failed.length} file chưa tải lên được Thư viện (xem thông báo góc dưới, bấm Thử lại).`);
+    if(up.dups && up.dups.length) r.notes.unshift('File trùng nội dung với file đã có trên web – dùng lại bản đã lưu, không tải thêm bản mới.');
+    /* đã có dòng dùng đúng file này (cùng nội dung) hoặc cùng số hiệu → mở dòng đó để cập nhật */
+    if(existing){ const ex = existing(r.f, saved); if(ex){ r.notes.unshift('Đã có dòng trùng nội dung trên web – web mở dòng đó để cập nhật, không thêm dòng mới.'); onFields(r.f, saved, {notes:r.notes, unread:r.unread, found:Object.keys(r.f), existing:ex}); return; } }
     await A.logUpload({name:files.map(f => f.name).join(', '), url:up[0] ? up[0].url : '', table:def ? def.col : kind, label:title, rows:1, note:Object.keys(r.f).length + ' mục đọc được'});
     onFields(r.f, saved, {notes:r.notes, unread:r.unread, found:Object.keys(r.f)});
   };
@@ -226,14 +231,18 @@ A.regAdd = (col, fixed) => {
   const d = A.DEFS[col]; if(!d) return;
   const ff = d.fields.find(f => f.t === 'file');
   A.addFromFile({title:'Thêm ' + (d.one || '') + ' từ file', kind:COL_READER[col], def:d, folder:d.short || d.title, manual:() => A.regEdit(col, null, fixed),
-    onFields:(f, files, info) => { const preset = {...f}; if(ff) preset[ff.k] = files; else preset.note = [preset.note, 'Tệp: ' + files.map(x => x.name).join(', ')].filter(Boolean).join('\n'); A.regEdit(col, null, fixed, preset); setTimeout(() => A.markFilled(document.querySelector('.modal'), Object.keys(f), info), 30); }});
+    existing:(f, files) => A.findDup(col, {...f, ...(ff ? {[ff.k]:files} : {})}, d),
+    onFields:(f, files, info) => { const preset = {...f}; if(ff) preset[ff.k] = files; else preset.note = [preset.note, 'Tệp: ' + files.map(x => x.name).join(', ')].filter(Boolean).join('\n');
+      if(info.existing){ const ex = info.existing, rec = {...ex}; Object.entries(preset).forEach(([k, v]) => { if(ff && k === ff.k){ const L = (ex[k] || []).slice(); v.forEach(x => { if(!L.some(y => (x.url && y.url === x.url) || (x.hash && y.hash === x.hash))) L.push(x); }); rec[k] = L; } else if(v !== '' && v !== undefined && (ex[k] === undefined || ex[k] === '')) rec[k] = v; }); A.regEdit(col, rec, fixed); }
+      else A.regEdit(col, null, fixed, preset);
+      setTimeout(() => A.markFilled(document.querySelector('.modal'), Object.keys(f), info), 30); }});
 };
 
 /* ================= Danh sách hợp đồng NTP (bố cục như trang “Danh sách NTP” của file theo dõi) ================= */
 const pctTxt = v => v === undefined || v === null || v === '' ? '' : +v === 0 ? 'Không' : (typeof v === 'number' || /^0?\.\d+$/.test(String(v))) && +v <= 1 ? (Math.round(+v * 1000) / 10).toString().replace('.', ',') + '%' : String(v);
 const valParts = c => { const v = String(c.value || ''); const nums = (v.match(/\d{1,3}(?:\.\d{3})+|\d{7,}/g) || []).map(x => A.toNum(x)); const unit = /\/\s*(vị trí|tháng|ngày)|đơn giá/i.test(v); return {v0:unit ? null : nums[0] || null, v1:unit ? null : nums[1] || null, raw:v, unit}; };
-A.addContractFile = async (fixedType) => { await A.loadView('hop-dong'); A.addFromFile({title:'Thêm hợp đồng từ file', kind:'contract', folder:'Hợp đồng', accept:'.pdf,.doc,.docx,.jpg,.jpeg,.png', manual:() => A.openContractFromFile({f:{type:fixedType || 'HĐ thầu phụ'}, notes:[]}, []),
-  onFields:(f, files, info) => A.openContractFromFile({f, notes:info.notes}, files, null, fixedType && !/EPC|liên danh/.test(f.type || '') ? '' : '')}); };
+A.addContractFile = async (fixedType) => { await A.loadView('hop-dong'); A.addFromFile({title:'Thêm hợp đồng từ file', kind:'contract', folder:'Hợp đồng', accept:'.pdf,.doc,.docx,.jpg,.jpeg,.png', existing:(f, files) => A.list('contracts').find(c => (c.files || []).some(y => files.some(x => (x.hash && y.hash === x.hash) || (x.url && y.url === x.url)))), manual:() => A.openContractFromFile({f:{type:fixedType || 'HĐ thầu phụ'}, notes:[]}, []),
+  onFields:(f, files, info) => A.openContractFromFile({f, notes:info.notes}, files, info.existing || null, fixedType && !/EPC|liên danh/.test(f.type || '') ? '' : '')}); };
 A.CUSTOM.ntplist = el => {
   let q = '';
   el.innerHTML = `<div class="vhead"><div><h2>Danh sách hợp đồng nhà thầu phụ</h2></div><span class="sp"></span><div class="btns"><button class="btn pri" data-add>+ Thêm hợp đồng từ file</button><button class="btn" data-up>⬆ Tải sổ theo dõi HĐ (Excel)</button><button class="btn" data-xl>Tải Excel</button></div></div>

@@ -65,8 +65,8 @@ async function persist(item, picks){
   try{
     const assets = await claude.use('assets');
     if(assets){
-      const blob = ex.mime === 'application/pdf' && file.size < 19.5e6 ? file : new Blob([ex.text || ai.fullText || ''], {type:'text/plain'});
-      if(blob.size > 0 && blob.size < 19.5e6){ const r = await assets.upload(blob); assetId = r.id; url = r.url; }
+      if(A.uploadFiles && window.QT2_LIB && window.QT2_LIB.ok){ const r = await A.uploadFiles([file], 'Tài liệu nhập'); if(r[0]){ assetId = r[0].id; url = r[0].url; } }
+      else { const blob = ex.mime === 'application/pdf' ? file : new Blob([ex.text || ai.fullText || ''], {type:'text/plain'}); if(blob.size > 0){ const r = await assets.upload(blob); assetId = r.id; url = r.url; } }
     }
   }catch(e){ console.warn('asset', e); }
   const text = (ex.text && ex.text.replace(/\[Trang \d+\]/g, '').trim().length > 100 ? ex.text : (ai.fullText || ex.text || '')).slice(0, 600000);
@@ -111,7 +111,7 @@ A.register('tai-lieu', {render(el){
   <div class="grid"><section class="panel c5"><header><h2>Tải tài liệu lên</h2></header>
     <label class="fl"><span>Loại tài liệu</span><select class="f" id="type">${TYPES.map(t => `<option ${t === defType ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="row" style="gap:6px" data-ai><input type="checkbox" id="useai" checked> AI phân tích & đề xuất mục theo dõi</label>
-    <div class="drop" id="drop"><p style="margin:0 0 8px"><b>Kéo thả tệp vào đây</b></p><p class="mut" style="margin:0 0 10px">PDF (kể cả bản scan ≤ 6 trang), DOCX, XLSX, TXT · tối đa 20 MB/tệp</p><label class="btn pri">Chọn tệp<input type="file" id="fi" multiple hidden accept=".pdf,.docx,.xlsx,.xls,.xlsm,.txt,.csv,.md"></label></div>
+    <div class="drop" id="drop"><p style="margin:0 0 8px"><b>Kéo thả tệp vào đây</b></p><p class="mut" style="margin:0 0 10px">PDF (kể cả bản scan ≤ 6 trang), DOCX, XLSX, TXT · không giới hạn dung lượng</p><label class="btn pri">Chọn tệp<input type="file" id="fi" multiple hidden accept=".pdf,.docx,.xlsx,.xls,.xlsm,.txt,.csv,.md"></label></div>
     <div id="queue" class="stack2"></div>
     <p class="note">${A.db ? '' : 'Cần đăng nhập để lưu tài liệu dùng chung. '}Bản PDF gốc được lưu kèm; DOCX/XLSX lưu bản văn bản đã trích.</p></section>
   <section class="panel c7"><header><h2>Tài liệu đã lưu</h2><span class="sp"></span><select class="f" id="ft" style="width:auto"><option value="">Mọi loại</option>${TYPES.map(t => `<option>${t}</option>`).join('')}</select><input class="f" id="fq" placeholder="Tìm…" style="width:180px"></header><div id="dl"></div></section></div>`;
@@ -123,7 +123,6 @@ A.register('tai-lieu', {render(el){
     for(const file of files){
       const it = {file, type, st:'Đang đọc nội dung…'}; queue.unshift(it); paintQ();
       try{
-        if(file.size > 20e6) throw new Error('Tệp lớn hơn 20 MB');
         it.ex = await extract(file);
         it.st = `Đã đọc ${(it.ex.text || '').length.toLocaleString('vi-VN')} ký tự${it.ex.images && it.ex.images.length ? ' · bản scan' : ''}`; paintQ();
         if(useAi){ it.ai = await analyse(it.ex.text || '', type, file.name, it.ex.images, s => { it.st = s; paintQ(); }); it.st = 'Chờ bạn kiểm tra'; paintQ(); if(!document.querySelector('.scrim')) review(it, paintQ); }

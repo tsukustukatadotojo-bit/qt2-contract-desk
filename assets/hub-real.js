@@ -551,6 +551,8 @@ A.profile({id:'resmatrix', label:'Bảng nhân lực / thiết bị theo ngày c
 const lead = s => { const m = /^\s*(\d{1,2}(?:\.\d{1,2})?)(?:\.\d+)*[.\s_)-]/.exec(s); return m ? m[1] : ''; };
 function dossier(entries){
   const files = entries.filter(e => !e.dir && !/(^|\/)(~|\.ds_store|thumbs\.db)/i.test(e.path) && !/\.tmp$/i.test(e.path));
+  /* lọc tệp trùng nội dung trong file nén (CRC32 + dung lượng) */
+  const seenC = new Set(); const F2 = files.filter(e => { if(e.crc === undefined) return true; const k = e.crc + ':' + e.size; if(seenC.has(k)) return false; seenC.add(k); return true; }); files.length = 0; files.push(...F2);
   const segs = files.map(e => e.path.split('/'));
   let root = 0; while(segs.length && segs.every(s => s.length > root + 1 && s[root] === segs[0][root])) root++;
   const by = {};
@@ -601,7 +603,7 @@ A.openZip = async (file, data) => {
     const big = file.size > 60e6;
     const m = A.modal({title:`Bộ hồ sơ năng lực: ${file.name}`, wide:true, body:`<div class="imp"><div class="alert soon" style="background:var(--teal2);border-color:var(--teal)"><div>Web nhận ra <b>${D.bidders.length} bộ hồ sơ năng lực</b> sắp theo mục của phiếu đánh giá CĐT (3.1 … 10). Web sẽ đánh dấu mục nào có hồ sơ, mục nào thiếu, đọc hạn ISO và số năm BCTC.</div></div>
       <div class="tbox"><table class="stack"><thead><tr><th>Nhà thầu</th><th>Số tệp</th><th>Mục có hồ sơ</th></tr></thead><tbody>${D.bidders.map(b => `<tr><td data-l="Nhà thầu"><b>${esc(b.name)}</b></td><td data-l="Số tệp">${b.files.length}</td><td data-l="Mục có hồ sơ"><small>${Object.keys(b.codes).filter(c => keysOf(c).length).sort((a, b) => parseFloat(a) - parseFloat(b)).join(' · ')}</small></td></tr>`).join('')}</tbody></table></div>
-      <div data-ui></div><label class="row"><input type="checkbox" data-keep ${big ? '' : 'checked'}> Lưu toàn bộ tệp gốc vào Thư viện${big ? ` <small class="mut">(file ${Math.round(file.size / 1e6)} MB – tải lên sẽ lâu)</small>` : ''}</label></div>`,
+      <div data-ui></div><label class="row"><input type="checkbox" data-keep checked> Lưu file gốc vào Thư viện${big ? ` <small class="mut">(${Math.round(file.size / 1e6)} MB – web tải lên từng phần 8 MB, đừng đóng trang khi đang tải)</small>` : ''}</label></div>`,
       foot:`<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Rà soát và đưa vào bảng đánh giá</button>`});
     const st = {}; groupUI(groups)($('[data-ui]', m.el), st);
     $('[data-ok]', m.el).onclick = async () => {
@@ -617,14 +619,15 @@ A.openZip = async (file, data) => {
     return;
   }
   /* bộ hồ sơ khác: mở từng tệp, nhận ra bộ chọn thầu */
-  const F = data.entries.filter(e => !e.dir && !/(^|\/)(~\$|\.ds_store|thumbs\.db)/i.test(e.path) && !/\.(zip|rar|7z)$/i.test(e.name));
+  const F0 = data.entries.filter(e => !e.dir && !/(^|\/)(~\$|\.ds_store|thumbs\.db)/i.test(e.path) && !/\.(zip|rar|7z)$/i.test(e.name));
+  const seenZ = new Set(); const F = F0.filter(e => { if(e.crc === undefined) return true; const k = e.crc + ':' + e.size; if(seenZ.has(k)) return false; seenZ.add(k); return true; }); const zDup = F0.length - F.length;
   const kinds = SET_KINDS;
   const got = kinds.filter(([, re]) => F.some(e => re.test(N(e.name)))).map(k => k[0]);
   const isSet = got.length >= 3;
   const name = (data.entries.find(e => e.dir) ? data.entries.find(e => e.dir).path.split('/')[0] : file.name.replace(/\.zip$/i, '')).trim();
   const m = A.modal({title:`File nén: ${file.name}`, wide:true, body:`${isSet ? `<div class="alert soon" style="background:var(--teal2);border-color:var(--teal)"><div>Đây là <b>bộ hồ sơ lựa chọn nhà thầu</b> (${got.map(esc).join(', ')}). Có thể lưu thành một bộ trong <b>Bộ soạn thảo & đàm phán</b>.</div></div>
     <label class="fl"><span>Tên gói / bộ hồ sơ</span><input class="f" data-n value="${esc(name)}"></label><div class="row" style="margin:8px 0 14px"><button class="btn pri" data-set>Lưu thành bộ hồ sơ gói (${F.length} tệp)</button></div>` : ''}
-    <h3>Các tệp trong file nén (${F.length})</h3><div class="up-list" data-l></div>`, foot:`<button class="btn" data-x>Đóng</button>`});
+    <h3>Các tệp trong file nén (${F.length}${zDup ? ` – đã bỏ ${zDup} tệp trùng nội dung` : ''})</h3><div class="up-list" data-l></div>`, foot:`<button class="btn" data-x>Đóng</button>`});
   const L = $('[data-l]', m.el);
   F.slice(0, 60).forEach(e => { const row = document.createElement('div'); row.className = 'uprow'; row.innerHTML = `<div><b>${esc(e.name)}</b><small class="mut">${esc(e.path.split('/').slice(0, -1).join(' / '))}</small></div><button class="btn sm">Mở</button>`; L.appendChild(row);
     row.querySelector('button').onclick = async () => { const f = new File([await e.blob()], e.name); m.close(); A.openImport(f); }; });
