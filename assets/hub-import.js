@@ -189,6 +189,9 @@ A.openImport = async (file, opt = {}) => {
 /* ---------- file văn bản (PDF, Word, ảnh): nhận dạng loại hồ sơ ---------- */
 A.DOC_HANDLERS = [];
 A.openDocFile = async (file, data, opt = {}) => {
+  if((data.scanned || (data.text || '').replace(/\s/g, '').length < 60) && /\.(pdf|jpe?g|png|webp|bmp|tiff?)$/i.test(file.name || '') && A.ocrFile){
+    A.toast('File là bản scan – đang nhận dạng chữ (OCR)…', 6000);
+    try{ const t = await A.ocrFile(file, 3, x => A.toast(x, 2500)); if(t.replace(/\s/g, '').length > 80) data = {...data, text:t, scanned:false, ocr:true}; }catch(e){ console.warn(e); } }
   const t = norm(data.text + ' ' + file.name);
   const ranked = A.DOC_HANDLERS.map(h => ({h, s:h.test(t, file, data)})).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
   const unread = data.scanned || data.unsupported || data.text.replace(/\s/g, '').length < 60;

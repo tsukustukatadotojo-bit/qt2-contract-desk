@@ -55,3 +55,10 @@ Tiêu chí đánh giá hồ sơ năng lực theo mẫu CĐT (Attachment III.10 �
 - Người đầu tiên mở web sau khi cập nhật: web tự đọc các file theo đúng cách như khi tải bằng nút ⬆, ghép vào số liệu đang có (không xóa), lưu file gốc vào Thư viện và ghi nhật ký tải lên. Mỗi mã lần nạp chỉ chạy một lần.
 - Gói thầu đối chiếu theo **Phụ lục 5** của hợp đồng: tên file / thư mục (VD “Crane - hoist”), hạng mục ghi trong phiếu và tên nhà sản xuất → mục PL5B (VD mục XVIII Cranes and Hoists). Nhà thầu không có tên trong mục PL5 được đánh dấu – phải trình CĐT chấp thuận (PCC 4.4).
 - Trang mới theo bố cục file của phòng: NTP › Theo dõi thanh toán › **Sổ thanh toán theo hợp đồng** (như trang LLM-NTP, có giới hạn giao thầu phụ 60%); EVN › Theo dõi thanh toán › **Bảng kiểm hồ sơ thanh toán**; bảng bảo lãnh NTP thêm cột đối chiếu với HĐ và việc cần làm.
+
+## Thêm mới bằng file (12/2026)
+
+- Mọi nút “+ Thêm” mở hộp **thêm từ file**: kéo thả hợp đồng, thư, bảo lãnh, biên bản, đơn bảo hiểm… (PDF, Word, Excel, ảnh). Web tự đọc, điền sẵn (ô tô xanh), lưu file gốc vào Thư viện; trong bảng có nút 📄 để mở xem bản gốc.
+- Hợp đồng: số HĐ, tên công việc, đối tác + MST, loại, bên ký, giá trị chưa/gồm VAT, ngày ký, hạn thanh toán và loại ngày, tạm ứng, thu hồi, giữ lại, thời gian thực hiện, phạt, bảo hành, bảo lãnh (kèm hạn nộp), tờ trình. Có cùng số HĐ thì cập nhật, liệt kê chỗ khác với web.
+- Bản scan / ảnh: web nhận dạng chữ tiếng Việt ngay trong trình duyệt (Tesseract, `assets/vendor/tess/`), không gửi file ra ngoài.
+- NTP › Sổ hợp đồng › **Danh sách hợp đồng NTP**: bảng như trang “Danh sách NTP”, mỗi dòng có file hợp đồng; bấm dòng để xem chi tiết. Mã nguồn: `assets/hub-files.js`.

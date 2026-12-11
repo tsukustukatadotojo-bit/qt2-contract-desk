@@ -88,7 +88,9 @@ const PAGES = {
       {k:'thu', l:'Thư đến – đi với PC', view:'so-theo-doi', ctx:{tabs:['letters'], party:r => /power\s*china|\bPC\b/i.test([r.sender, r.receiver].join(' '))}}]}]},
   ntp:{short:'NTP', label:'Nhà thầu phụ', name:'Các nhà thầu phụ', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
-    {k:'hop-dong', l:'Sổ hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Sổ hợp đồng nhà thầu phụ'}},
+    {k:'hop-dong', l:'Sổ hợp đồng', subs:[
+      {k:'danh-sach', l:'Danh sách hợp đồng NTP', custom:'ntplist'},
+      {k:'chi-tiet', l:'Chi tiết từng hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Chi tiết hợp đồng nhà thầu phụ'}}]},
     {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
       {k:'so', l:'Sổ thanh toán theo hợp đồng', custom:'ntpbookv'},
       {k:'theo-doi', l:'Quy trình & công nợ', custom:'ntppay'},
@@ -200,7 +202,7 @@ const fmtCell = (f, v, r) => {
     case 'chk': return v ? '✓' : '';
     case 'sel': return `<span class="tag ${(f.cls && f.cls[v]) || ''}">${esc(v)}</span>`;
     case 'checklist': { const n = (f.opts || []).length, m = (v || []).length; return `<span class="tag ${m >= n ? 'ok' : m ? 'och' : ''}">${m}/${n}</span>`; }
-    case 'file': return (v || []).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener" title="${esc(x.name)}">📎</a>`).join(' ');
+    case 'file': return (v || []).map(x => x.url ? `<a class="flink" href="${esc(x.url)}" target="_blank" rel="noopener" title="Mở xem: ${esc(x.name)}">📄 ${esc(String(x.name || 'Xem file').slice(0, 28))}</a>` : `<span class="flink mut" title="${esc(x.name)}">📄 ${esc(String(x.name || '').slice(0, 28))}</span>`).join(' ');
     case 'items': { const L = v || [], open = L.filter(x => !x.done).length; return L.length ? `${L.length} việc${open ? ` · <b class="red">${open} chưa xong</b>` : ''}` : '<span class="mut">—</span>'; }
     case 'contract': { const c = A.byId('contracts', v); return c ? `<b>${esc(c.no || c.name)}</b><br><small>${esc(c.party || '')}</small>` : esc(v); }
     default: return esc(String(v)).replace(/\n/g, '<br>');
@@ -225,7 +227,7 @@ A.reg = (el, col, opt = {}) => {
   const fixed = opt.fixed || null, sk = col + JSON.stringify(fixed || {});
   const st = regState[sk] || (regState[sk] = {q:'', chip:''});
   const title = (fixed && d.titleFor && d.titleFor(fixed)) || d.title;
-  el.innerHTML = `<div class="vhead"><div><h2>${esc(title)}</h2></div><span class="sp"></span><div class="btns">${(d.buttons || []).map((b, i) => `<button class="btn" data-xb="${i}">${esc(b.l)}</button>`).join('')}<button class="btn" data-xl>Tải Excel</button><button class="btn pri" data-add>+ Thêm</button></div></div>
+  el.innerHTML = `<div class="vhead"><div><h2>${esc(title)}</h2></div><span class="sp"></span><div class="btns">${(d.buttons || []).map((b, i) => `<button class="btn" data-xb="${i}">${esc(b.l)}</button>`).join('')}<button class="btn" data-xl>Tải Excel</button><button class="btn pri" data-add>+ Thêm từ file</button></div></div>
     <div data-top></div>
     <section class="panel"><div class="row"><div class="chips" data-chips></div><span style="flex:1"></span><input class="f" data-q placeholder="Tìm…" style="width:240px" value="${esc(st.q)}"></div><div class="tbox"><table class="stack" data-t></table></div></section>
     ${d.after ? `<div data-after></div>` : ''}`;
@@ -240,7 +242,7 @@ A.reg = (el, col, opt = {}) => {
     }
     if(st.q){ const q = st.q.toLowerCase(); L = L.filter(r => JSON.stringify(r).toLowerCase().includes(q)); }
     L = L.slice().sort(d.sort || ((a, b) => (b.createdAt || b.updatedAt || '').localeCompare(a.createdAt || a.updatedAt || '')));
-    const cols = d.fields.filter(f => f.list && !(fixed && fixed[f.k] !== undefined));
+    const cols = d.fields.filter(f => (f.list || f.t === 'file') && !(fixed && fixed[f.k] !== undefined));
     const today = A.today();
     $('[data-t]', el).innerHTML = `<thead><tr>${cols.map(f => `<th>${esc(f.l)}</th>`).join('')}${(d.extra || []).map(x => `<th>${esc(x.l)}</th>`).join('')}${d.status ? '<th>Tình trạng</th>' : ''}<th>Hạn / nhắc</th><th></th></tr></thead><tbody>${L.map(r => {
       const al = A.recAlerts(d, r).filter(a => a.due).sort((a, b) => a.due.localeCompare(b.due));
@@ -254,7 +256,7 @@ A.reg = (el, col, opt = {}) => {
     const b = e.target.closest('[data-e]'); if(b){ A.regEdit(col, A.byId(col, b.dataset.e), fixed); return; }
     const ra = e.target.closest('[data-ra]'); if(ra){ d.rowActions[+ra.dataset.ra].fn(A.byId(col, ra.dataset.id)); return; }
     const xb = e.target.closest('[data-xb]'); if(xb){ d.buttons[+xb.dataset.xb].fn(fixed); return; }
-    if(e.target.closest('[data-add]')) A.regEdit(col, null, fixed);
+    if(e.target.closest('[data-add]')) (A.regAdd ? A.regAdd(col, fixed) : A.regEdit(col, null, fixed));
     if(e.target.closest('[data-xl]')) A.regExport(col, fixed, title);
   });
   $('[data-q]', el).oninput = e => { st.q = e.target.value; paint(); };

@@ -212,7 +212,7 @@ A.profile({id:'ntpbook', label:'Sổ theo dõi hợp đồng & thanh toán nhà 
       if(want.c && epcVnd && (A.cfg || {}).epcVnd !== epcVnd) await A.setCfg({epcVnd});
     };
     return {skipped, changes, commit, parts:[
-      {key:'c', label:'Sổ hợp đồng nhà thầu phụ', n:known.filter(x => Object.keys(x.data).length > 2).length, note:nNew ? ` – ${nNew} hợp đồng mới` : ' – giá trị, ngày ký, điều kiện thanh toán, tờ trình', route:'ntp/hop-dong'},
+      {key:'c', label:'Sổ hợp đồng nhà thầu phụ', n:known.filter(x => Object.keys(x.data).length > 2).length, note:nNew ? ` – ${nNew} hợp đồng mới` : ' – giá trị, ngày ký, điều kiện thanh toán, tờ trình', route:'ntp/hop-dong/danh-sach'},
       {key:'p', label:'Theo dõi thanh toán (các đợt)', n:nPay, note:' – giá trị, ngày nhận hồ sơ, hạn trả, hóa đơn, tình trạng', route:'ntp/thanh-toan/so'},
       {key:'s', label:'Bảo lãnh của nhà thầu phụ', n:nSec, note:' – số, ngân hàng, giá trị, hiệu lực, việc cần làm', route:'ntp/bao-lanh'},
       {key:'k', label:'Nhật ký kiểm tra hồ sơ thanh toán', n:chk.length, note:` – ${chk.filter(x => /bat buoc/.test(N(x.level)) && !/da sua/.test(N(x.status))).length} lỗi bắt buộc sửa chưa xử lý`, route:'ntp/thanh-toan/kiem-tra', apply:async () => {

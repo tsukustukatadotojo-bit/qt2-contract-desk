@@ -148,3 +148,9 @@ table.hsx td.sk{text-align:left;white-space:normal;min-width:220px}
 table.hsx td.on{background:var(--teal2);color:var(--teal);font-weight:600}
 table.hsx td:last-child{text-align:left;white-space:normal;min-width:220px}
 table.book tr.bk td{background:var(--soft,#f3f6fb);border-top:2px solid var(--line)}
+/* thêm bằng file */
+.f.auto{background:#e8f6ef;border-color:var(--teal)}
+.autoinfo{margin-bottom:6px}
+.cfiles{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.cfiles .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.flink,span.flink{display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;font-size:12.5px}

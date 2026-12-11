@@ -249,7 +249,7 @@ App.alerts = () => {
     const st = App.status(r.deadline, false, 5); if(st === 'over' || st === 'soon') push(st, `Hạn nộp chào giá ${r.no || ''}: ${r.name}`, r.deadline, 'so-theo-doi', 'Sổ TMCG', 'Mua sắm');
   });
   App.list('contracts').forEach(c => {
-    const cv = App.isEpc && App.isEpc(c) ? 'evn/thanh-toan/hop-dong' : 'ntp/hop-dong', cvp = App.isEpc && App.isEpc(c) ? 'evn/thanh-toan/hop-dong' : 'ntp/thanh-toan';
+    const cv = App.isEpc && App.isEpc(c) ? 'evn/thanh-toan/hop-dong' : 'ntp/hop-dong/chi-tiet', cvp = App.isEpc && App.isEpc(c) ? 'evn/thanh-toan/hop-dong' : 'ntp/thanh-toan';
     (c.securities || []).forEach(s => {
       if(s.status === 'Chưa phát hành'){ if(s.dueSubmit){ const st = App.status(s.dueSubmit, false, win); if(st !== 'later') push(st, `Phải nộp ${s.type} – ${c.no || c.name}`, s.dueSubmit, cv, s.ref || '', 'Bảo lãnh'); } return; }
       const d = App.secDue(s); if(!d) return;
@@ -316,7 +316,7 @@ App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
 App.ctx = {};
 let cleanup = null, routeSeq = 0;
-App.V = '20261211g';
+App.V = '20261211i';
 App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
   const raw = decodeURIComponent((location.hash || '').slice(1)) || 'evn';

@@ -5,22 +5,25 @@ const RST = ['Đang mời chào giá', 'Đang đánh giá', 'Đang thương th�
 const FIELDS = {
   rfq:[['no','Số thư mời chào giá'],['issued','Ngày phát hành','date'],['pkg','Mã gói thầu'],['name','Tên gói thầu','w2'],['deadline','Hạn nộp HSCG','date'],['deadlineTime','Giờ'],['invited','Nhà thầu được mời','ta'],['nReceived','Số HSCG nhận'],['offers','Bản chào giá nhận được (giá chưa VAT – xếp hạng)','ta'],['winner','Nhà thầu được chọn','w2'],['form','Hình thức HĐ'],['duration','Thời gian thực hiện'],['owner','Người phụ trách'],['status','Trạng thái','sel'],['note','Ghi chú','ta']],
   letters:[['no','Số thư'],['date','Ngày thư','date'],['dir','Thư đến/đi','dir'],['cat','Phân loại'],['subject','Nội dung tóm tắt','ta'],['sender','Người gửi','w2'],['receiver','Người nhận','w2'],['refs','Thư tham chiếu','w2'],['note','Ghi chú / việc cần làm','ta']]};
-function edit(col, r = {}){
+function edit(col, r = {}, info){
   const m = A.modal({title:(r.id ? 'Sửa ' : 'Thêm ') + (col === 'rfq' ? 'thư mời chào giá' : 'thư đến / đi'), wide:true, body:`<div class="form">${FIELDS[col].map(([k, l, t]) => {
     const v = esc(r[k] || '');
     if(t === 'ta') return `<label class="fl w3"><span>${l}</span><textarea class="f" name="${k}">${v}</textarea></label>`;
     if(t === 'sel') return `<label class="fl"><span>${l}</span><select class="f" name="${k}">${RST.map(o => `<option ${r[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
     if(t === 'dir') return `<label class="fl"><span>${l}</span><select class="f" name="${k}">${['Thư đến','Thư đi'].map(o => `<option ${r[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
-    return `<label class="fl ${t === 'w2' ? 'w2' : ''}"><span>${l}</span><input class="f" ${t === 'date' ? 'type="date"' : ''} name="${k}" value="${v}"></label>`; }).join('')}</div>`,
+    return `<label class="fl ${t === 'w2' ? 'w2' : ''}"><span>${l}</span><input class="f" ${t === 'date' ? 'type="date"' : ''} name="${k}" value="${v}"></label>`; }).join('')}
+    <div class="fl w3"><span>File gốc</span><div class="files">${(r.files || []).map(x => `<div class="row fi">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">📄 ${esc(x.name)}</a>` : `📄 ${esc(x.name)}`}</div>`).join('') || '<small class="mut">Chưa có file – đóng lại và dùng “+ Thêm từ file” để web tự đọc.</small>'}</div></div></div>`,
     foot:`${r.id ? '<button class="btn danger" data-del>Xóa</button>' : ''}<span style="flex:1"></span><button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
+  if(info) A.markFilled(m.el, info.found, info);
   A.$('[data-ok]', m.el).onclick = async () => { const v = A.formData(m.el); try{ await A.save(col, r.id || null, {...A.strip(r), ...v}); m.close(); A.toast('Đã lưu'); }catch(e){} };
   const d = A.$('[data-del]', m.el); if(d) d.onclick = async () => { if(await A.confirm('Xóa dòng này?')){ await A.del(col, r.id); m.close(); } };
 }
+A.openLetterFromFile = (col, r, files) => { A.nextCtx = null; A.go(col === 'rfq' ? 'ntp/soan-thao/chao-gia' : 'evn/hop-cdt/thu'); setTimeout(() => edit(col, {...r.f, files}, {found:Object.keys(r.f), notes:r.notes}), 600); };
 A.register('so-theo-doi', {render(el){
   const CT = A.ctx || {}; if(CT.tabs && !CT.tabs.includes(tab)) tab = CT.tabs[0];
-  el.innerHTML = `<div class="vhead"><div><h1>Thư mời chào giá & thư đến – đi</h1><p>Sổ theo dõi thư mời chào giá (QTII-LLM-TMCG-xxxx/2026) và công văn đến/đi với EVNPMB2. Hạn nộp chào giá sắp tới hiện trong chuông cảnh báo.</p></div><span class="sp"></span><button class="btn pri" id="add">+ Thêm</button></div>
+  el.innerHTML = `<div class="vhead"><div><h1>Thư mời chào giá & thư đến – đi</h1><p>Sổ theo dõi thư mời chào giá (QTII-LLM-TMCG-xxxx/2026) và công văn đến/đi với EVNPMB2. Hạn nộp chào giá sắp tới hiện trong chuông cảnh báo.</p></div><span class="sp"></span><button class="btn pri" id="add">+ Thêm từ file</button></div>
    <div class="grid"><section class="panel c12"><div class="row"><div class="tabs" id="tb"></div><span style="flex:1"></span><div class="chips" id="fd"></div><input class="f" id="q" placeholder="Tìm số thư, nội dung, nhà thầu…" style="width:260px"></div><div class="tbox" style="max-height:70vh"><table class="stack" id="t"></table></div></section></div>`;
-  A.$('#add', el).onclick = () => edit(tab);
+  A.$('#add', el).onclick = () => A.addFromFile({title:tab === 'rfq' ? 'Thêm thư mời chào giá từ file' : 'Thêm thư đến / đi từ file', kind:tab === 'rfq' ? 'rfq' : 'letter', folder:tab === 'rfq' ? 'Thư mời chào giá' : 'Thư đến – đi', manual:() => edit(tab), onFields:(f, files, info) => edit(tab, {...f, files}, info)});
   A.$('#q', el).oninput = e => { q = e.target.value.toLowerCase(); paint(); };
   const paint = () => {
     A.$('#tb', el).innerHTML = [['rfq', `Thư mời chào giá (${A.list('rfq').length})`], ['letters', `Thư đến – đi (${A.list('letters').filter(r => !CT.party || CT.party(r)).length})`]].filter(t => !CT.tabs || CT.tabs.includes(t[0])).map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
