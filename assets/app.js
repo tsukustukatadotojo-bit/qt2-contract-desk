@@ -316,7 +316,7 @@ App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
 App.ctx = {};
 let cleanup = null, routeSeq = 0;
-App.V = '20261211b';
+App.V = '20261211c';
 App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
   const raw = decodeURIComponent((location.hash || '').slice(1)) || 'evn';

@@ -49,7 +49,6 @@ const PAGES = {
     {k:'hop-cdt', l:'Họp & thư với CĐT', subs:[
       {k:'hop', l:'Cuộc họp & việc CĐT yêu cầu', reg:'meetings', fixed:{party:'EVN'}},
       {k:'thu', l:'Thư đến – đi', view:'so-theo-doi', ctx:{tabs:['letters'], party:r => !/power\s*china|\bPC\b/i.test([r.sender, r.receiver].join(' '))}}]},
-    {k:'dong-tien', l:'Kế hoạch dòng tiền', custom:'cashflow'},
     {k:'thanh-toan', l:'Thanh toán EPC', subs:[
       {k:'dot', l:'Các đợt thanh toán EPC', reg:'epcpay'},
       {k:'hop-dong', l:'Mốc thanh toán trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Hợp đồng EPC – mốc thanh toán & bảo lãnh'}},
@@ -80,6 +79,7 @@ const PAGES = {
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'hop-dong', l:'Sổ hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Sổ hợp đồng nhà thầu phụ'}},
     {k:'thanh-toan', l:'Thanh toán NTP', custom:'ntppay'},
+    {k:'dong-tien', l:'Kế hoạch dòng tiền', custom:'cashflow'},
     {k:'bao-lanh', l:'Bảo lãnh', custom:'ntpsec'},
     {k:'phat-sinh', l:'Phát sinh, khiếu nại, bảo hiểm', reg:'ntpclaims'},
     {k:'soan-thao', l:'Bộ soạn thảo & đàm phán', subs:[
@@ -96,7 +96,7 @@ const GLOB = {
 A.GLOB = GLOB;
 /* đường dẫn cũ → vị trí mới (giữ mọi liên kết, cảnh báo cũ còn chạy) */
 const LEG = {'ke-hoach':'evn/hop-dong/viec', 'mua-sam':'evn/kiem-soat/thiet-bi', 'hsnl':'evn/mua-sam/hsnl', 'hop-dong':'ntp/hop-dong',
-  'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia', 'thu-vien':'tai-lieu/thu-vien'};
+  'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia', 'thu-vien':'tai-lieu/thu-vien', 'evn/dong-tien':'ntp/dong-tien'};
 A.normView = v => LEG[v] || v || '';
 A.pagesOf = a => {
   if(a.pages) return a.pages;

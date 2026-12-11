@@ -175,7 +175,7 @@ A.def('epcpay', {title:'Các đợt thanh toán EPC (đòi tiền CĐT)', one:'�
     if(r.dComplete && !r.dPaid){ const d = A.addDays(r.dComplete, 42); out.push({title:d < A.today() ? `CĐT quá hạn thanh toán đợt ${r.no} – yêu cầu chi phí tài chính (GCC 14.8)` : `Hạn CĐT thanh toán đợt ${r.no} (42 ngày)`, due:d, ref:'PCC 14.7; GCC 14.8'}); }
     return out; }});
 
-A.def('cashplan', {title:'Khoản thu – chi nhập tay', one:'khoản thu / chi', short:'Dòng tiền', route:'evn/dong-tien',
+A.def('cashplan', {title:'Khoản thu – chi nhập tay', one:'khoản thu / chi', short:'Dòng tiền', route:'ntp/dong-tien',
   intro:'Các khoản không có trong đợt thanh toán EPC hay hợp đồng nhà thầu phụ (chi phí Ban, khoản Tổng công ty cấp…).',
   fields:[F('month', 'Tháng (yyyy-mm)', 'text', {req:true, ...L1, ph:'2027-01'}), F('dir', 'Thu / chi', 'sel', {opts:['Thu', 'Chi'], ...L1}), F('item', 'Khoản', 'text', {req:true, w:2, ...L1}), F('amount', 'Số tiền', 'money', L1), F('cur', 'Tiền tệ', 'sel', {opts:CUR, ...L1}), F('actual', 'Đã thực hiện', 'chk', L1), F('note', 'Ghi chú', 'area')],
   sort:(a, b) => (a.month || '').localeCompare(b.month || '')});
