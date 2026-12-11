@@ -36,7 +36,7 @@ function todoView(box){
     <td data-l="Nhóm"><span class="tag ${st === 'over' ? 'red' : st === 'soon' ? 'och' : ''}">${esc(t.cat || '')}</span></td>
     <td data-l="Căn cứ"><small>${esc(t.ref || '')}</small></td><td data-l="Báo CĐT"><small>${esc(t.how || '')}</small></td></tr>`; }).join('') || '<tr><td colspan="6"><div class="empty">Không có việc phù hợp bộ lọc.</div></td></tr>'}
   </tbody></table></div>
-  <p class="note">Nguồn việc: mốc PL3, danh mục hồ sơ PL4, các thời hạn trong PCC (4.4, 4.9, 5.9, 7.4, 7.9, 8.3, 14.4…), PL6, PL7 và việc phòng tự thêm. Việc định kỳ hiển thị kỳ hiện tại – đánh dấu xong để chuyển kỳ sau.</p>`;
+  <p class="note howto">Nguồn việc: mốc PL3, danh mục hồ sơ PL4, các thời hạn trong PCC (4.4, 4.9, 5.9, 7.4, 7.9, 8.3, 14.4…), PL6, PL7 và việc phòng tự thêm. Việc định kỳ hiển thị kỳ hiện tại – đánh dấu xong để chuyển kỳ sau.</p>`;
   box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filt = b.dataset.f; todoView(box); });
   A.$('#cat', box).onchange = e => { cat = e.target.value; todoView(box); };
   A.$('#pty', box).onchange = e => { party = e.target.value; A.ls.set('plan.party', party); todoView(box); };
@@ -160,7 +160,7 @@ function oblView(box){
      <td data-l="Bên"><select class="f" data-pp="${esc(o.id)}" style="padding:4px 6px;font-size:13px">${['LILAMA','POWERCHINA','Liên danh'].map(p => `<option ${p === r.p ? 'selected' : ''}>${p}</option>`).join('')}</select><button class="btn sm ghost" data-nt="${esc(o.id)}" title="Ghi chú">✎</button></td>
      <td data-l="Căn cứ"><small><b>${esc(o.ref)}</b></small>${o.quote ? `<details><summary><small>Trích dẫn</small></summary><small><i>“${esc(o.quote)}”</i></small></details>` : ''}<button class="btn sm ghost" data-tq="${esc(o.ref.split(';')[0])}" title="Tra trong toàn văn">🔎</button></td></tr>`; }).join('') || '<tr><td colspan="5"><div class="empty">Không có nghĩa vụ phù hợp bộ lọc.</div></td></tr>'}
    </tbody></table></div>
-   <p class="note">Nghĩa vụ có ngày được đưa vào “Việc cần làm” và chuông cảnh báo. Ngày tính từ: LOA ${A.fmt(B.LOA)}, ký HĐ ${A.fmt(B.SIGN)}, CD ${A.fmt(B.CD)}, bàn giao mặt bằng ${A.fmt(B.SITE)}, Taking-Over tổ 1 ${A.fmt(B.TOC1)}${B.ED ? '' : ' – chưa nhập Ngày hiệu lực (⚙) nên các việc tính từ ED chưa có ngày'}. Đổi bên thực hiện hoặc ghi chú được lưu chung cho cả phòng.</p>`;
+   <p class="note howto">Nghĩa vụ có ngày được đưa vào “Việc cần làm” và chuông cảnh báo. Ngày tính từ: LOA ${A.fmt(B.LOA)}, ký HĐ ${A.fmt(B.SIGN)}, CD ${A.fmt(B.CD)}, bàn giao mặt bằng ${A.fmt(B.SITE)}, Taking-Over tổ 1 ${A.fmt(B.TOC1)}${B.ED ? '' : ' – chưa nhập Ngày hiệu lực (⚙) nên các việc tính từ ED chưa có ngày'}. Đổi bên thực hiện hoặc ghi chú được lưu chung cho cả phòng.</p>`;
   box.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { of.st = b.dataset.st; oblView(box); });
   A.$('#op', box).onchange = e => { of.party = e.target.value; A.ls.set('obl.party', of.party); oblView(box); };
   A.$('#oc', box).onchange = e => { of.cat = e.target.value; oblView(box); };

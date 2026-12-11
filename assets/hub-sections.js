@@ -59,8 +59,7 @@ function evalMatrix(r){
   const E = r.eval || {};
   const OPT = ['', 'Đạt', 'Không đạt', 'Thiếu', 'Không áp dụng'];
   const cell = (c, b) => { const v = (E[c] || {})[b] || ''; return `<select class="f ev ${v === 'Đạt' ? 'ok' : v === 'Không đạt' ? 'bad' : v === 'Thiếu' ? 'warn' : ''}" data-c="${esc(c)}" data-b="${esc(b)}">${OPT.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select>`; };
-  const m = A.modal({title:`Bảng đánh giá theo tiêu chí CĐT – ${r.name}`, wide:true, body:`<p class="note">Tiêu chí lấy từ danh mục hồ sơ năng lực CĐT yêu cầu (${kind === 'equip' ? 'thiết bị – vật tư' : 'thi công – dịch vụ'}). Thêm tiêu chí riêng của gói ở ô cuối bảng. Ghi chỗ chứng minh (tài liệu, trang) ở phần ghi chú.</p>
-    <div class="tbox" style="max-height:60vh"><table class="evt"><thead><tr><th>Tiêu chí</th>${B.map(b => `<th>${esc(b)}</th>`).join('')}</tr></thead><tbody>${crit.map(c => `<tr><td>${esc(c)}</td>${B.map(b => `<td>${cell(c, b)}</td>`).join('')}</tr>`).join('')}
+  const m = A.modal({title:`Bảng đánh giá theo tiêu chí CĐT – ${r.name}`, wide:true, body:`<div class="tbox" style="max-height:60vh"><table class="evt"><thead><tr><th>Tiêu chí</th>${B.map(b => `<th>${esc(b)}</th>`).join('')}</tr></thead><tbody>${crit.map(c => `<tr><td>${esc(c)}</td>${B.map(b => `<td>${cell(c, b)}</td>`).join('')}</tr>`).join('')}
     <tr class="sum"><td><b>Số tiêu chí đạt</b></td>${B.map(b => `<td data-s="${esc(b)}"></td>`).join('')}</tr></tbody></table></div>
     <div class="row"><input class="f" id="nc" placeholder="Thêm tiêu chí riêng của gói…" style="flex:1"><button class="btn" id="ac">+ Thêm tiêu chí</button></div>
     <label class="fl"><span>Ghi chú đánh giá / chỗ chứng minh</span><textarea class="f" rows="4" id="en">${esc(r.evalNote || '')}</textarea></label>`,
@@ -129,8 +128,7 @@ A.CUSTOM.schedule = el => {
   const M = (A.data.contract && A.data.contract.milestones) || [], t = A.today();
   const next = M.filter(m => (m.end || m.start) >= t).sort((a, b) => (a.end || a.start).localeCompare(b.end || b.start)).slice(0, 6);
   el.innerHTML = `<div class="grid"><section class="panel c7"><header><h2>Tiến độ tổng thể & tiến độ gốc</h2></header>
-    <p>Tiến độ thi công là <b>Phụ lục phụ 3</b>; tiến độ cấp 3 đang được xây dựng lại trên P6. P6 dùng để <b>lập</b> tiến độ, trang web dùng để <b>kiểm soát</b>: khi P6 xong, người phụ trách xuất file Excel từ P6 hằng ngày, trang web sẽ đọc file đó và tóm tắt (sớm / trễ bao nhiêu ngày, việc đang trễ, đường cong chữ S).</p>
-    <p class="note">Trong lúc chờ P6: lưu các phiên bản tiến độ ở bảng bên dưới; các mốc hợp đồng Phụ lục 3 vẫn được theo dõi tự động ở mục “Việc & mốc hợp đồng”.</p>
+    <div class="kv2"><div><span class="mut">Tiến độ thi công</span><b>Phụ lục phụ 3 – đang lập lại tiến độ cấp 3 trên P6</b></div><div><span class="mut">Nối với P6</span><b>Chờ P6 hoàn thành</b></div></div>
     <div class="row"><a class="btn" href="#evn/hop-dong/viec">Mở mốc Phụ lục 3</a><a class="btn" href="#evn/kiem-soat/bao-cao">Sổ báo cáo tiến độ</a></div></section>
     <section class="panel c5"><header><h2>Mốc Phụ lục 3 sắp tới</h2></header><ul class="ledger">${next.map(m => `<li><div class="d">${A.fmt(m.end || m.start)}<small>${esc(A.rel(m.end || m.start))}</small></div><div class="t">${esc(m.name)}<small>Mốc ${esc(m.code)}${m.rel ? ' · ' + esc(m.rel) : ''}</small></div><div></div></li>`).join('') || '<li><div></div><div class="mut">Không có.</div><div></div></li>'}</ul></section></div><div data-r style="margin-top:12px"></div>`;
   return A.reg($('[data-r]', el), 'schedver');
@@ -200,8 +198,8 @@ A.cashRows = () => {
 };
 A.CUSTOM.cashflow = el => {
   let cur = A.ls.get('cf.cur', 'VND');
-  el.innerHTML = `<div class="vhead"><div><h2>Kế hoạch dòng tiền</h2><p>Tiền <b>vào</b> lấy từ các đợt thanh toán EPC (phần LILAMA nếu đã nhập, hạn = ngày CĐT nhận đủ hồ sơ + 42 ngày); tiền <b>ra</b> lấy từ các đợt thanh toán trong hợp đồng nhà thầu phụ; cộng thêm khoản nhập tay. Không phải nhập lại số liệu.</p></div><span class="sp"></span><div class="chips" data-cur></div><button class="btn" data-xl>Tải Excel</button></div>
-    <section class="panel"><div class="tbox"><table data-t></table></div><p class="note">“Kế hoạch” gồm cả khoản chưa thực hiện; “Thực tế” chỉ gồm khoản đã có ngày tiền về / đã trả. Tháng âm tiền được tô đỏ.</p></section><div data-r style="margin-top:12px"></div>`;
+  el.innerHTML = `<div class="vhead"><div><h2>Kế hoạch dòng tiền</h2></div><span class="sp"></span><div class="btns"><div class="chips" data-cur></div><button class="btn" data-xl>Tải Excel</button></div></div>
+    <section class="panel"><div class="tbox"><table class="stack cft" data-t></table></div></section><div data-r style="margin-top:12px"></div>`;
   const build = () => {
     const R = A.cashRows().filter(r => r.cur === cur);
     const t = A.today().slice(0, 7);
@@ -215,7 +213,7 @@ A.CUSTOM.cashflow = el => {
   const paint = () => {
     $('[data-cur]', el).innerHTML = ['VND', 'USD'].map(c => `<button class="chip ${c === cur ? 'on' : ''}" data-c="${c}">${c}</button>`).join('');
     const rows = build();
-    $('[data-t]', el).innerHTML = `<thead><tr><th>Tháng</th><th>Thu kế hoạch</th><th>Thu thực tế</th><th>Chi kế hoạch</th><th>Chi thực tế</th><th>Chênh lệch kế hoạch</th><th>Lũy kế</th><th>Gồm</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.m === A.today().slice(0, 7) ? 'cur' : ''}"><td><b>${r.m.slice(5)}/${r.m.slice(0, 4)}</b></td><td class="num">${A.num(r.inP)}</td><td class="num">${A.num(r.inA)}</td><td class="num">${A.num(r.outP)}</td><td class="num">${A.num(r.outA)}</td><td class="num ${r.net < 0 ? 'red' : ''}"><b>${A.num(r.net)}</b></td><td class="num ${r.acc < 0 ? 'red' : ''}">${A.num(r.acc)}</td><td><small>${r.X.slice(0, 4).map(x => `${x.dir === 'Thu' ? '＋' : '－'} ${esc(x.src)}`).join('<br>')}${r.X.length > 4 ? `<br>… +${r.X.length - 4}` : ''}</small></td></tr>`).join('')}</tbody>`;
+    $('[data-t]', el).innerHTML = `<thead><tr><th>Tháng</th><th>Thu kế hoạch</th><th>Thu thực tế</th><th>Chi kế hoạch</th><th>Chi thực tế</th><th>Chênh lệch kế hoạch</th><th>Lũy kế</th><th>Gồm</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.m === A.today().slice(0, 7) ? 'cur' : ''}"><td data-l="Tháng"><b>${r.m.slice(5)}/${r.m.slice(0, 4)}</b></td><td data-l="Thu kế hoạch" class="num">${A.num(r.inP)}</td><td data-l="Thu thực tế" class="num">${A.num(r.inA)}</td><td data-l="Chi kế hoạch" class="num">${A.num(r.outP)}</td><td data-l="Chi thực tế" class="num">${A.num(r.outA)}</td><td data-l="Chênh lệch" class="num ${r.net < 0 ? 'red' : ''}"><b>${A.num(r.net)}</b></td><td data-l="Lũy kế" class="num ${r.acc < 0 ? 'red' : ''}">${A.num(r.acc)}</td><td data-l="Gồm"><small>${r.X.slice(0, 4).map(x => `${x.dir === 'Thu' ? '＋' : '－'} ${esc(x.src)}`).join('<br>')}${r.X.length > 4 ? `<br>… +${r.X.length - 4}` : ''}</small></td></tr>`).join('')}</tbody>`;
     A.$$('[data-c]', el).forEach(b => b.onclick = () => { cur = b.dataset.c; A.ls.set('cf.cur', cur); paint(); });
   };
   $('[data-xl]', el).onclick = async () => { try{ await A.script(A.xlsxSrc()); }catch(e){ return; } const rows = build(); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Tháng', 'Thu kế hoạch', 'Thu thực tế', 'Chi kế hoạch', 'Chi thực tế', 'Chênh lệch', 'Lũy kế']].concat(rows.map(r => [r.m, r.inP, r.inA, r.outP, r.outA, r.net, r.acc])).concat([[], ['Chi tiết'], ['Tháng', 'Thu/Chi', 'Khoản', 'Số tiền', 'Đã thực hiện']]).concat(A.cashRows().filter(r => r.cur === cur).map(r => [r.m, r.dir, r.src, r.amt, r.actual ? 'Có' : '']))), 'Dòng tiền ' + cur); XLSX.writeFile(wb, `Dong tien ${cur} ${A.today()}.xlsx`); };
@@ -312,9 +310,9 @@ const paidOf = p => p.status === 'Đã thanh toán' || !!p.paidDate;
 A.ntpDebt = () => ntpContracts().map(c => { const P = c.payments || []; const val = A.contractValue(c.value); const paid = sum(P.filter(paidOf), p => A.moneyOf(p.amount)); const wait = sum(P.filter(p => !paidOf(p) && p.submitDate), p => A.moneyOf(p.amount)); return {c, val, paid, wait, left:val ? val - paid : 0, cur:A.curOf(c.value)}; });
 A.CUSTOM.ntppay = el => {
   let f = A.ls.get('np.f', 'open');
-  el.innerHTML = `<div class="vhead"><div><h2>Thanh toán nhà thầu phụ</h2><p>Mọi đợt thanh toán trong các hợp đồng nhà thầu phụ. Mỗi đợt đi qua các bước: NTP nộp đủ hồ sơ → phòng Hợp đồng kiểm tra (phối hợp phòng kỹ thuật xác nhận khối lượng) → lãnh đạo Ban ký → chuyển Tổng công ty (gói Ban ký: chuyển kế toán Ban) → trả tiền. Hạn trả tính từ ngày NTP nộp đủ hồ sơ theo số ngày trong hợp đồng.</p></div><span class="sp"></span><div class="chips" data-f></div><button class="btn" data-xl>Tải Excel</button></div>
+  el.innerHTML = `<div class="vhead"><div><h2>Thanh toán nhà thầu phụ</h2></div><span class="sp"></span><div class="btns"><button class="btn" data-xl>Tải Excel</button></div></div><div class="chips" data-f style="margin-bottom:10px"></div>
     <section class="panel"><div class="tbox" style="max-height:62vh"><table class="stack" data-t></table></div></section>
-    <section class="panel" style="margin-top:12px"><header><h2>Bảng công nợ nhà thầu phụ</h2></header><div class="tbox"><table class="stack" data-d></table></div><p class="note">Giá trị hợp đồng lấy giá đã gồm VAT nếu ô “Giá trị” của hợp đồng có ghi, nếu không thì lấy số đầu tiên. Hợp đồng theo đơn giá (VD: đồng/vị trí/tháng) không tính được tổng nên để trống. Đợt thanh toán phải có ô “Giá trị” để được cộng.</p></section>`;
+    <section class="panel" style="margin-top:12px"><header><h2>Bảng công nợ nhà thầu phụ</h2></header><div class="tbox"><table class="stack" data-d></table></div></section>`;
   const rows = () => { const out = []; ntpContracts().forEach(c => (c.payments || []).forEach((p, i) => out.push({c, p, i, step:payStep(p), due:p.submitDate && !paidOf(p) ? A.addDays(p.submitDate, +(c.payDays || 42)) : null}))); return out; };
   const paint = () => {
     const R = rows(); const F = {open:R.filter(r => r.step >= 0 && r.step < 4), plan:R.filter(r => r.step < 0), paid:R.filter(r => r.step === 4), all:R};
@@ -325,7 +323,7 @@ A.CUSTOM.ntppay = el => {
       <td data-l="Các bước"><div class="steps">${PSTEPS.map((s, j) => `<span class="${j <= r.step ? 'd' : ''}" title="${esc(s[1])}${r.p[s[0]] ? ': ' + A.fmt(r.p[s[0]]) : ''}">${j + 1}</span>`).join('')}</div></td>
       <td data-l="Đang ở bước">${r.step >= 0 ? `${esc(PSTEPS[r.step][1])}<br><small>${A.fmt(cur)}${days !== null ? ` · <b class="${days > +(A.cfg.stepDays || 5) ? 'red' : ''}">${days} ngày</b>` : ''}</small>` : '<span class="mut">Chưa nộp</span>'}</td>
       <td data-l="Hạn trả">${r.due ? `<b class="${r.due < t ? 'red' : A.diff(t, r.due) <= 7 ? 'och' : ''}">${A.fmt(r.due)}</b><br><small>${esc(A.rel(r.due))}</small>` : r.p.paidDate ? `<small>Đã trả ${A.fmt(r.p.paidDate)}</small>` : '<span class="mut">—</span>'}</td>
-      <td><button class="btn sm" data-u="${esc(r.c.id)}|${r.i}">Cập nhật</button></td></tr>`; }).join('') || '<tr><td colspan="7"><div class="empty">Không có đợt nào. Thêm đợt thanh toán trong “Sổ hợp đồng”.</div></td></tr>'}</tbody>`;
+      <td><button class="btn sm" data-u="${esc(r.c.id)}|${r.i}">Cập nhật</button></td></tr>`; }).join('') || '<tr class="emptyrow"><td data-l="" colspan="7"><div class="empty">Không có đợt nào.</div></td></tr>'}</tbody>`;
     const D = A.ntpDebt();
     $('[data-d]', el).innerHTML = `<thead><tr><th>Hợp đồng</th><th>Nhà thầu</th><th>Bên ký</th><th>Giá trị HĐ</th><th>Đã trả</th><th>Đang chờ trả</th><th>Còn lại</th></tr></thead><tbody>${D.map(x => `<tr><td data-l="Hợp đồng"><b>${esc(x.c.no || x.c.name)}</b></td><td data-l="Nhà thầu"><small>${esc((x.c.party || '').slice(0, 60))}</small></td><td data-l="Bên ký"><small>${esc(A.signerOf(x.c))}</small></td><td data-l="Giá trị HĐ" class="num">${x.val ? A.num(x.val) : '—'}</td><td data-l="Đã trả" class="num">${A.num(x.paid)}</td><td data-l="Đang chờ trả" class="num">${x.wait ? `<b>${A.num(x.wait)}</b>` : '0'}</td><td data-l="Còn lại" class="num">${x.val ? A.num(x.left) : '—'}</td></tr>`).join('')}
       <tr class="sum"><td colspan="3"><b>Tổng (VND)</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.val))}</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.paid))}</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.wait))}</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.left))}</b></td></tr></tbody>`;
@@ -354,7 +352,7 @@ function editPayStep(c, i){
   };
 }
 A.CUSTOM.ntpsec = el => {
-  el.innerHTML = `<div class="vhead"><div><h2>Bảo lãnh của nhà thầu phụ</h2><p>Tổng hợp bảo lãnh thực hiện, tạm ứng, bảo hành của mọi hợp đồng nhà thầu phụ. Bấm “Mở hợp đồng” để sửa. Cảnh báo: chưa nộp khi đã quá hạn, còn 28 ngày đến hạn, hạn nộp bản gia hạn.</p></div></div>
+  el.innerHTML = `<div class="vhead"><div><h2>Bảo lãnh của nhà thầu phụ</h2></div></div>
     <section class="panel"><div class="tbox" style="max-height:70vh"><table class="stack" data-t></table></div></section>`;
   const paint = () => {
     const t = A.today(); const R = [];
@@ -363,7 +361,7 @@ A.CUSTOM.ntpsec = el => {
     R.sort((a, b) => (due(a.s) || '9').localeCompare(due(b.s) || '9'));
     $('[data-t]', el).innerHTML = `<thead><tr><th>Hợp đồng</th><th>Loại</th><th>Số / ngân hàng</th><th>Giá trị</th><th>Hết hạn</th><th>Tình trạng</th><th>Nhắc</th><th></th></tr></thead><tbody>${R.map(({c, s}) => { const d = due(s); const exp = s.expiry && s.expiry < t;
       return `<tr><td data-l="Hợp đồng"><b>${esc(c.no || c.name)}</b><br><small>${esc((c.party || '').slice(0, 50))}</small></td><td data-l="Loại">${esc(s.type || '')}</td><td data-l="Số">${esc(s.no || '—')}<br><small>${esc(s.bank || '')}</small></td><td data-l="Giá trị" class="num">${esc(s.amount || '—')}</td><td data-l="Hết hạn">${s.expiry ? `<b class="${exp ? 'red' : ''}">${A.fmt(s.expiry)}</b>` : '—'}</td><td data-l="Tình trạng"><span class="tag ${s.status === 'Chưa phát hành' ? 'och' : exp ? 'red' : 'ok'}">${esc(s.status || '')}</span></td>
-      <td data-l="Nhắc">${d ? `<b class="${d < t ? 'red' : A.diff(t, d) <= 14 ? 'och' : ''}">${A.fmt(d)}</b><br><small>${esc(A.rel(d))}</small>` : s.status === 'Chưa phát hành' ? '<small class="mut">Chưa có hạn nộp – ghi trong hợp đồng</small>' : '—'}${s.ref ? `<br><small class="mut">${esc(String(s.ref).slice(0, 120))}</small>` : ''}</td><td><button class="btn sm" data-o="${esc(c.id)}">Mở hợp đồng</button></td></tr>`; }).join('') || '<tr><td colspan="8"><div class="empty">Chưa có bảo lãnh nào.</div></td></tr>'}</tbody>`;
+      <td data-l="Nhắc">${d ? `<b class="${d < t ? 'red' : A.diff(t, d) <= 14 ? 'och' : ''}">${A.fmt(d)}</b><br><small>${esc(A.rel(d))}</small>` : s.status === 'Chưa phát hành' ? '<small class="mut">Chưa có hạn nộp – ghi trong hợp đồng</small>' : '—'}${s.ref ? `<br><small class="mut">${esc(String(s.ref))}</small>` : ''}</td><td><button class="btn sm" data-o="${esc(c.id)}">Mở hợp đồng</button></td></tr>`; }).join('') || '<tr class="emptyrow"><td data-l="" colspan="8"><div class="empty">Chưa có bảo lãnh nào.</div></td></tr>'}</tbody>`;
   };
   el.addEventListener('click', e => { const o = e.target.closest('[data-o]'); if(o){ A.nextCtx = {sel:o.dataset.o}; A.go('ntp/hop-dong'); } });
   paint();
@@ -404,10 +402,10 @@ const pcNums = () => ({late:A.list('pchand').filter(r => !r.actual && r.due && r
 const ntpNums = () => { const D = A.ntpDebt(); const P = []; ntpContracts().forEach(c => (c.payments || []).forEach(p => P.push(p))); return {wait:P.filter(p => !paidOf(p) && p.submitDate).length, left:sum(D.filter(x => x.cur === 'VND'), x => x.left), waitAmt:sum(D.filter(x => x.cur === 'VND'), x => x.wait), sec:(A.lastAlerts || []).filter(a => a.sub === 'Bảo lãnh' && A.pagesOf(a).includes('ntp')).length, n:ntpContracts().length}; };
 A.KPI.evn = () => { const n = evnNums(); return kpi(n.pk, 'Gói NTP chưa vào thi công') + kpi(n.wait, 'Gói đang chờ CĐT duyệt', n.wait ? 'och' : '') + kpi(n.port, 'Lô hàng đang ở cảng', n.port ? 'och' : '') + kpi(n.epc, 'Đợt EPC chờ CĐT trả') + kpi(n.claims, 'Khiếu nại / EOT đang mở'); };
 A.KPI.pc = () => { const n = pcNums(); return kpi(n.late, 'Điểm giao nhận PC đang trễ', n.late ? 'red' : '') + kpi(n.nego, 'Việc thống nhất chưa xong') + kpi(n.sec, 'Bảo lãnh hết hạn trong 30 ngày', n.sec ? 'och' : ''); };
-A.KPI.ntp = () => { const n = ntpNums(); return kpi(n.n, 'Hợp đồng NTP') + kpi(n.wait, 'Đợt thanh toán đang chờ trả', n.wait ? 'och' : '') + kpi(A.num(n.waitAmt), 'Đang chờ trả (VND)') + kpi(A.num(n.left), 'Còn phải trả theo HĐ (VND)'); };
+A.KPI.ntp = () => { const n = ntpNums(); return kpi(n.n, 'Hợp đồng NTP') + kpi(n.wait, 'Đợt thanh toán đang chờ trả', n.wait ? 'och' : '') + kpi(A.compact(n.waitAmt), 'Đang chờ trả (VND)') + kpi(A.compact(n.left), 'Còn phải trả theo HĐ (VND)'); };
 A.SUMMARY.evn = () => { const n = evnNums(); return [`${n.pk} gói nhà thầu phụ chưa vào thi công, ${n.wait} gói đang chờ CĐT duyệt`, `${n.port} lô hàng đang ở cảng · ${n.epc} đợt EPC chờ CĐT trả`, `${n.claims} khiếu nại / EOT đang mở`]; };
 A.SUMMARY.pc = () => { const n = pcNums(); return [`${n.late} điểm giao nhận PC đang trễ`, `${n.nego} việc thống nhất với PC chưa xong`, `${n.sec} bảo lãnh liên danh hết hạn trong 30 ngày`]; };
-A.SUMMARY.ntp = () => { const n = ntpNums(); return [`${n.n} hợp đồng · ${n.wait} đợt thanh toán đang chờ trả`, `Đang chờ trả: ${A.num(n.waitAmt)} VND`, `Còn phải trả theo HĐ: ${A.num(n.left)} VND`]; };
+A.SUMMARY.ntp = () => { const n = ntpNums(); return [`${n.n} hợp đồng · ${n.wait} đợt thanh toán đang chờ trả`, `Đang chờ trả: ${A.compact(n.waitAmt)} VND`, `Còn phải trả theo HĐ: ${A.compact(n.left)} VND`]; };
 
 /* ===== nội dung riêng của báo cáo từng trang ===== */
 A.REPORTS.evn = days => { const t = A.today(), until = A.addDays(t, days);

@@ -107,7 +107,7 @@ function review(item, onDone){
 A.register('tai-lieu', {render(el){
   const defType = A.pendingDocType || A.ls.get('docs.type', TYPES[3]); A.pendingDocType = null;
   el.innerHTML = `<div class="vhead"><div><h1>Kho tài liệu & nhập dữ liệu mới</h1><p>Tải lên hợp đồng, biên bản thương thảo, HSNL, tờ trình, công văn CĐT… Hệ thống đọc nội dung, AI tóm tắt và đề xuất thời hạn, HSNL, mốc thanh toán, bảo lãnh, quyết định để bổ sung vào các mục theo dõi. Toàn văn được lập chỉ mục cho Tra cứu & hỏi đáp.</p></div></div>
-  ${window.QT2_LIB ? `<div class="alert soon" style="margin-bottom:12px;border-color:var(--teal);background:var(--teal2)"><div><b>Hồ sơ gốc của hợp đồng (Part I–V, bản vẽ, HSNL, hình ảnh…) nằm ở trang Thư viện HĐ</b> – xem trực tiếp mọi định dạng (PDF, Word, Excel, ảnh…) ngay trên web. Trang này dùng để nhập tài liệu mới và lập chỉ mục tra cứu.</div><a class="btn sm x" href="#thu-vien">Mở Thư viện HĐ</a></div>` : ''}
+  
   <div class="grid"><section class="panel c5"><header><h2>Tải tài liệu lên</h2></header>
     <label class="fl"><span>Loại tài liệu</span><select class="f" id="type">${TYPES.map(t => `<option ${t === defType ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="row" style="gap:6px" data-ai><input type="checkbox" id="useai" checked> AI phân tích & đề xuất mục theo dõi</label>

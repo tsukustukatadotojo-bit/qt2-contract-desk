@@ -15,11 +15,12 @@ A.moneyOf = v => {
 };
 /* giá trị hợp đồng gồm VAT nếu có ghi ("… gồm VAT 27.070.617.534"); đơn giá kiểu "/vị trí/tháng" thì không tính */
 A.contractValue = v => { const s = String(v || ''); if(/\d\s*\/\s*(vị trí|tháng|ngày|người|m2|m²|m3|tấn)/i.test(s)) return 0; const m = /gồm\s*VAT[^\d]{0,12}([\d.,]+)/i.exec(s); return m ? A.moneyOf(m[1]) : A.moneyOf(s); };
+A.compact = n => { n = +n || 0; const a = Math.abs(n); const f = (x, u) => (Math.round(x * 10) / 10).toLocaleString('vi-VN') + ' ' + u; return a >= 1e9 ? f(n / 1e9, 'tỷ') : a >= 1e6 ? f(n / 1e6, 'triệu') : A.num(n); };
 A.curOf = v => /USD/i.test(String(v || '')) && !/VND/i.test(String(v || '').split(/USD/i)[0]) ? 'USD' : 'VND';
 
 /* ---------- cấu trúc trang ---------- */
 const PAGES = {
-  evn:{short:'EVN', name:'Chủ đầu tư – EVN (Ban QLDA Điện 2)', desc:'Toàn bộ công việc với Chủ đầu tư theo Hợp đồng EPC: hợp đồng, mua sắm & nhà thầu phụ, kiểm soát kế hoạch, thanh toán, dòng tiền, hàng nhập khẩu.', secs:[
+  evn:{short:'EVN', label:'Chủ đầu tư', name:'Chủ đầu tư – EVN (Ban QLDA Điện 2)', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'hop-dong', l:'Hợp đồng EPC', subs:[
       {k:'viec', l:'Việc & mốc hợp đồng', view:'ke-hoach', ctx:{tabs:['todo','obl','ms','pl4','p369']}},
@@ -59,7 +60,7 @@ const PAGES = {
       {k:'sai-khac', l:'Hàng sai, thiếu, hỏng', reg:'discrep'},
       {k:'hoan-thue', l:'Hoàn thuế', reg:'refunds'},
       {k:'pl9', l:'Thuế & phí Phụ lục 9', view:'phu-luc', ctx:{tab:'p9'}}]}]},
-  pc:{short:'PC', name:'Liên danh – POWERCHINA', desc:'Thỏa thuận liên danh, phân chia công việc, việc đã thương thảo với PC, giao nhận giữa hai bên, bảo lãnh – bảo hiểm, hàng nhập khẩu do PC đứng tên, họp tuần.', secs:[
+  pc:{short:'PC', label:'Liên danh POWERCHINA', ls:'Liên danh', name:'Liên danh – POWERCHINA', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'lien-danh', l:'Liên danh & phân chia', subs:[
       {k:'phan-chia', l:'Phân chia công việc', custom:'jv'},
@@ -75,7 +76,7 @@ const PAGES = {
     {k:'hop', l:'Họp tuần & thư với PC', subs:[
       {k:'hop', l:'Biên bản họp tuần', reg:'meetings', fixed:{party:'PC'}},
       {k:'thu', l:'Thư đến – đi với PC', view:'so-theo-doi', ctx:{tabs:['letters'], party:r => /power\s*china|\bPC\b/i.test([r.sender, r.receiver].join(' '))}}]}]},
-  ntp:{short:'NTP', name:'Các nhà thầu phụ', desc:'Hợp đồng ký với nhà thầu phụ, nhà cung cấp, dịch vụ: thanh toán theo đợt, bảo lãnh, phát sinh – khiếu nại, bộ hồ sơ soạn thảo – đàm phán, nghiệm thu – thanh lý.', secs:[
+  ntp:{short:'NTP', label:'Nhà thầu phụ', name:'Các nhà thầu phụ', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'hop-dong', l:'Sổ hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Sổ hợp đồng nhà thầu phụ'}},
     {k:'thanh-toan', l:'Thanh toán NTP', custom:'ntppay'},
@@ -87,11 +88,15 @@ const PAGES = {
     {k:'thanh-ly', l:'Nghiệm thu, quyết toán, thanh lý', reg:'closeout'}]}
 };
 A.PAGES = PAGES;
-A.TOP = [['tong-quan','Tổng quan'],['evn','EVN'],['pc','PC'],['ntp','NTP'],['tra-cuu','Tra cứu'],['tai-lieu','Kho tài liệu'],['thu-vien','Thư viện HĐ']];
-const GLOBAL = {'tong-quan':'Tổng quan', 'tra-cuu':'Tra cứu', 'tai-lieu':'Kho tài liệu', 'thu-vien':'Thư viện HĐ'};
+A.TOP = [['evn','EVN'],['pc','PC'],['ntp','NTP'],['tong-quan','Tổng quan'],['tra-cuu','Tra cứu'],['tai-lieu','Tài liệu']];
+const GLOB = {
+  'tong-quan':{l:'Tổng quan 3 bên', ls:'Tổng quan', ic:'⌂', view:'tong-quan'},
+  'tra-cuu':{l:'Tra cứu', ic:'⌕', view:'tra-cuu'},
+  'tai-lieu':{l:'Tài liệu', ic:'▤', subs:[{k:'thu-vien', l:'Thư viện hồ sơ gốc', view:'thu-vien'}, {k:'nhap', l:'Nhập dữ liệu từ tài liệu', view:'tai-lieu'}]}};
+A.GLOB = GLOB;
 /* đường dẫn cũ → vị trí mới (giữ mọi liên kết, cảnh báo cũ còn chạy) */
 const LEG = {'ke-hoach':'evn/hop-dong/viec', 'mua-sam':'evn/kiem-soat/thiet-bi', 'hsnl':'evn/mua-sam/hsnl', 'hop-dong':'ntp/hop-dong',
-  'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia'};
+  'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia', 'thu-vien':'tai-lieu/thu-vien'};
 A.normView = v => LEG[v] || v || '';
 A.pagesOf = a => {
   if(a.pages) return a.pages;
@@ -104,34 +109,63 @@ A.secOf = a => A.normView(a.view).split('/').slice(0, 2).join('/');
 
 A.resolve = raw => {
   if(LEG[raw]) return {redirect:LEG[raw]};
-  if(GLOBAL[raw]) return {top:raw, view:raw, title:GLOBAL[raw]};
-  const parts = raw.split('/'), page = PAGES[parts[0]];
-  if(!page) return {redirect:'tong-quan'};
+  const parts = raw.split('/');
+  if(GLOB[parts[0]]){
+    const g = GLOB[parts[0]];
+    if(!g.subs) return {top:parts[0], view:g.view, title:g.l};
+    const sub = g.subs.find(x => x.k === parts[1]) || g.subs[0];
+    const R = {top:parts[0], glob:parts[0], sub, title:`${sub.l} – ${g.l}`, view:sub.view, ctx:{embed:true}};
+    R.frame = box => { R.root = frame(parts[0], g, sub, box); return box; };
+    return R;
+  }
+  const page = PAGES[parts[0]];
+  if(!page) return {redirect:'evn'};
   const sec = page.secs.find(s => s.k === parts[1]) || page.secs[0];
   const sub = sec.subs ? (sec.subs.find(s => s.k === parts[2]) || sec.subs[0]) : null;
   const leaf = sub || sec;
   const path = [parts[0], sec.k].concat(sub ? [sub.k] : []).join('/');
-  if(path !== raw && parts.length > 1 && (parts[1] !== sec.k || (sub && parts[2] && parts[2] !== sub.k))) return {redirect:path};
+  if(parts.length > 1 && (parts[1] !== sec.k || (sub && parts[2] && parts[2] !== sub.k))) return {redirect:path};
   const R = {top:parts[0], page:parts[0], sec, sub, path, title:`${leaf.l} – ${page.short}`, ctx:{...(leaf.ctx || {}), embed:true}};
-  R.frame = box => { R.root = frame(parts[0], page, sec, sub, box); return box; };
+  if(A.nextCtx){ Object.assign(R.ctx, A.nextCtx); A.nextCtx = null; }
+  R.frame = box => { R.root = frame(`${parts[0]}/${sec.k}`, sec, sub, box); return box; };
   if(leaf.view) R.view = leaf.view;
   else if(leaf.reg) R.custom = el => A.reg(el, leaf.reg, {fixed:leaf.fixed, page:parts[0], route:path});
   else R.custom = el => A.CUSTOM[leaf.custom](el, {page:parts[0], route:path});
   return R;
 };
 
-function overBySec(page){
-  const per = {};
-  (A.lastAlerts || A.alerts()).forEach(a => { if(a.lvl !== 'over' || !A.pagesOf(a).includes(page)) return; const s = A.secOf(a); per[s] = (per[s] || 0) + 1; if(a.pages) a.pages.forEach(p => { if(p !== s.split('/')[0]) return; }); });
-  return per;
-}
-function frame(pk, page, sec, sub, box){
+/* ---------- thanh trên cùng: chọn trang (EVN / PC / NTP…) + các mục của trang ---------- */
+let curR = null;
+const overCount = () => { const per = {}, pg = {}; (A.lastAlerts || []).forEach(a => { if(a.lvl !== 'over') return; A.pagesOf(a).forEach(p => { pg[p] = (pg[p] || 0) + 1; if(A.normView(a.view).split('/')[0] === p){ const s = A.secOf(a); per[s] = (per[s] || 0) + 1; } }); }); return {per, pg}; };
+A.renderHeader = R => {
+  curR = R;
+  const B = $('#pbB'), T = $('#pbT'), nav = $('#snav'); if(!B || !nav) return;
+  if(R.page){ const P = PAGES[R.page]; B.textContent = P.short; B.className = 'pbadge ' + R.page; T.innerHTML = `<span class="lf">${esc(P.label)}</span><span class="ls">${esc(P.ls || P.label)}</span>`; }
+  else { const g = GLOB[R.top] || {l:R.title, ic:'•'}; B.textContent = g.ic; B.className = 'pbadge gl'; T.innerHTML = `<span class="lf">${esc(g.l)}</span><span class="ls">${esc(g.ls || g.l)}</span>`; }
+  if(R.page){
+    const P = PAGES[R.page];
+    nav.innerHTML = P.secs.map(s => `<a href="#${R.page}/${s.k}" data-s="${R.page}/${s.k}" class="${s === R.sec ? 'on' : ''}">${esc(s.l)}<span class="n" hidden></span></a>`).join('');
+  } else {
+    nav.innerHTML = A.TOP.map(t => `<a href="#${t[0]}" data-p="${t[0]}" class="${t[0] === R.top ? 'on' : ''}">${t[0] in PAGES ? `<b class="nb ${t[0]}">${t[1]}</b> ${esc(PAGES[t[0]].label)}` : esc(GLOB[t[0]].l)}<span class="n" hidden></span></a>`).join('');
+  }
+  A.paintBadges(A.lastAlerts || []);
+};
+A.paintBadges = () => {
+  const {per, pg} = overCount();
+  A.$$('#snav a').forEach(a => { const n = $('.n', a); const v = a.dataset.s ? (a.dataset.s.endsWith('/thong-bao') ? pg[a.dataset.s.split('/')[0]] : per[a.dataset.s]) : pg[a.dataset.p]; n.hidden = !v; n.textContent = v || ''; });
+  const pn = $('#pbN'); if(pn){ const cur = curR && curR.page; const v = Object.entries(pg).filter(([k]) => k !== cur).reduce((x, [, n]) => x + n, 0); pn.hidden = !v; pn.textContent = v; pn.title = 'Việc trễ hạn ở các trang khác'; }
+  const pm = $('#pmenu'); if(pm && !pm.hidden) A.paintMenu(pm);
+};
+A.paintMenu = pm => {
+  const {pg} = overCount(), cur = curR ? (curR.page || curR.top) : '';
+  pm.innerHTML = ['evn','pc','ntp'].map(k => `<a role="menuitem" href="#${k}" class="${cur === k ? 'on' : ''}"><span class="pbadge ${k}">${PAGES[k].short}</span><span>${esc(PAGES[k].label)}</span>${pg[k] ? `<span class="n">${pg[k]}</span>` : ''}</a>`).join('')
+    + '<hr>' + Object.entries(GLOB).map(([k, g]) => `<a role="menuitem" href="#${k}" class="${cur === k ? 'on' : ''}"><span class="pbadge gl">${g.ic}</span><span>${esc(g.l)}</span></a>`).join('')
+    + `<a role="menuitem" href="#" class="mo" data-theme><span class="pbadge gl">${document.documentElement.dataset.theme === 'dark' ? '☀' : '☾'}</span><span>Giao diện ${document.documentElement.dataset.theme === 'dark' ? 'sáng' : 'tối'}</span></a>`;
+  const t = pm.querySelector('[data-theme]'); if(t) t.onclick = e => { e.preventDefault(); const th = $('#theme'); if(th) th.click(); };
+};
+function frame(base, sec, sub, box){
   const root = document.createElement('div'); root.className = 'hub';
-  const per = overBySec(pk);
-  const nOver = (A.lastAlerts || []).filter(a => a.lvl === 'over' && A.pagesOf(a).includes(pk)).length;
-  root.innerHTML = `<div class="phead"><span class="pbadge ${pk}">${page.short}</span><div style="flex:1;min-width:0"><h1>${esc(page.name)}</h1><p>${esc(page.desc)}</p></div>${nOver ? `<a class="tag red" href="#${pk}/thong-bao">${nOver} việc trễ hạn</a>` : ''}</div>
-  <nav class="pnav" aria-label="Mục của trang ${page.short}">${page.secs.map(s => { const n = s.k === 'thong-bao' ? nOver : (per[`${pk}/${s.k}`] || 0); return `<a href="#${pk}/${s.k}" class="${s === sec ? 'on' : ''}">${esc(s.l)}${n ? `<span class="n">${n}</span>` : ''}</a>`; }).join('')}</nav>
-  ${sec.subs ? `<div class="tabs subtabs" role="tablist">${sec.subs.map(s => `<a class="tab ${s === sub ? 'on' : ''}" href="#${pk}/${sec.k}/${s.k}">${esc(s.l)}</a>`).join('')}</div>` : ''}`;
+  root.innerHTML = sec.subs ? `<div class="tabs subtabs" role="tablist">${sec.subs.map(s => `<a class="tab ${s === sub ? 'on' : ''}" href="#${base}/${s.k}">${esc(s.l)}</a>`).join('')}</div>` : '';
   box.classList.add('pbody');
   root.appendChild(box);
   return root;
@@ -177,7 +211,7 @@ A.reg = (el, col, opt = {}) => {
   const fixed = opt.fixed || null, sk = col + JSON.stringify(fixed || {});
   const st = regState[sk] || (regState[sk] = {q:'', chip:''});
   const title = (fixed && d.titleFor && d.titleFor(fixed)) || d.title;
-  el.innerHTML = `<div class="vhead"><div><h2>${esc(title)}</h2>${d.intro ? `<p>${d.intro}</p>` : ''}</div><span class="sp"></span>${(d.buttons || []).map((b, i) => `<button class="btn" data-xb="${i}">${esc(b.l)}</button>`).join('')}<button class="btn" data-xl>Tải Excel</button><button class="btn pri" data-add>+ Thêm</button></div>
+  el.innerHTML = `<div class="vhead"><div><h2>${esc(title)}</h2></div><span class="sp"></span><div class="btns">${(d.buttons || []).map((b, i) => `<button class="btn" data-xb="${i}">${esc(b.l)}</button>`).join('')}<button class="btn" data-xl>Tải Excel</button><button class="btn pri" data-add>+ Thêm</button></div></div>
     <div data-top></div>
     <section class="panel"><div class="row"><div class="chips" data-chips></div><span style="flex:1"></span><input class="f" data-q placeholder="Tìm…" style="width:240px" value="${esc(st.q)}"></div><div class="tbox"><table class="stack" data-t></table></div></section>
     ${d.after ? `<div data-after></div>` : ''}`;
@@ -197,8 +231,8 @@ A.reg = (el, col, opt = {}) => {
     $('[data-t]', el).innerHTML = `<thead><tr>${cols.map(f => `<th>${esc(f.l)}</th>`).join('')}${(d.extra || []).map(x => `<th>${esc(x.l)}</th>`).join('')}${d.status ? '<th>Tình trạng</th>' : ''}<th>Hạn / nhắc</th><th></th></tr></thead><tbody>${L.map(r => {
       const al = A.recAlerts(d, r).filter(a => a.due).sort((a, b) => a.due.localeCompare(b.due));
       const nx = al[0]; const s = d.status ? d.status(r) : null;
-      return `<tr data-id="${esc(r.id)}">${cols.map(f => `<td data-l="${esc(f.l)}">${fmtCell(f, r[f.k], r)}</td>`).join('')}${(d.extra || []).map(x => `<td data-l="${esc(x.l)}">${x.v(r)}</td>`).join('')}${s ? `<td data-l="Tình trạng"><span class="tag ${s.cls || ''}">${esc(s.label)}</span></td>` : ''}<td data-l="Hạn / nhắc">${nx ? `<span class="${nx.due < today ? 'red' : A.diff(today, nx.due) <= 7 ? 'och' : ''}"><b>${A.fmt(nx.due)}</b> · ${esc(A.rel(nx.due))}</span><br><small>${esc(nx.title)}</small>${al.length > 1 ? `<br><small class="mut">+${al.length - 1} nhắc khác</small>` : ''}` : '<span class="mut">—</span>'}</td><td><button class="btn sm" data-e="${esc(r.id)}">Sửa</button>${(d.rowActions || []).map((x, i) => ` <button class="btn sm" data-ra="${i}" data-id="${esc(r.id)}">${esc(x.l)}</button>`).join('')}</td></tr>`;
-    }).join('') || `<tr><td colspan="${cols.length + (d.extra || []).length + 3}"><div class="empty">${A.dbState === 'off' ? 'Chưa kết nối kho dữ liệu chung (Google Sheet) – chưa lưu được dữ liệu.' : 'Chưa có dòng nào. Bấm “+ Thêm”.'}</div></td></tr>`}</tbody>`;
+      return `<tr data-id="${esc(r.id)}">${cols.map(f => { const v = r[f.k], nil = v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length && f.t !== 'checklist'); return `<td data-l="${esc(f.l)}"${nil ? ' class="nil"' : ''}>${fmtCell(f, v, r)}</td>`; }).join('')}${(d.extra || []).map(x => `<td data-l="${esc(x.l)}">${x.v(r)}</td>`).join('')}${s ? `<td data-l="Tình trạng"><span class="tag ${s.cls || ''}">${esc(s.label)}</span></td>` : ''}<td data-l="Hạn / nhắc">${nx ? `<span class="${nx.due < today ? 'red' : A.diff(today, nx.due) <= 7 ? 'och' : ''}"><b>${A.fmt(nx.due)}</b> · ${esc(A.rel(nx.due))}</span><br><small>${esc(nx.title)}</small>${al.length > 1 ? `<br><small class="mut">+${al.length - 1} nhắc khác</small>` : ''}` : '<span class="mut">—</span>'}</td><td><button class="btn sm" data-e="${esc(r.id)}">Sửa</button>${(d.rowActions || []).map((x, i) => ` <button class="btn sm" data-ra="${i}" data-id="${esc(r.id)}">${esc(x.l)}</button>`).join('')}</td></tr>`;
+    }).join('') || `<tr class="emptyrow"><td data-l="" colspan="${cols.length + (d.extra || []).length + 3}"><div class="empty">${A.dbState === 'off' ? 'Chưa kết nối kho dữ liệu chung (Google Sheet) – chưa lưu được dữ liệu.' : 'Chưa có dòng nào. Bấm “+ Thêm”.'}</div></td></tr>`}</tbody>`;
     A.$$('[data-c]', el).forEach(b => b.onclick = () => { st.chip = b.dataset.c; paint(); });
     if(d.after) d.after($('[data-after]', el), A.regRecords(col, fixed), fixed);
   };
@@ -234,7 +268,7 @@ const inputFor = (f, v, fixed) => {
     case 'sel': return `<select class="f" ${nm} ${dis}><option value=""></option>${opts.map(o => { const val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return `<option value="${esc(val)}" ${String(v ?? '') === String(val) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}${v && !opts.some(o => (Array.isArray(o) ? o[0] : o) === v) ? `<option selected value="${esc(v)}">${esc(v)}</option>` : ''}</select>`;
     case 'contract': { const co = A.contractOpts(f.side); return `<select class="f" ${nm} ${dis}><option value=""></option>${co.map(o => `<option value="${esc(o[0])}" ${v === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`; }
     case 'checklist': return `<div class="cl" data-cl="${f.k}">${opts.map(o => `<label><input type="checkbox" value="${esc(o)}" ${(v || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div>`;
-    case 'file': return `<div class="files" data-files="${f.k}">${(v || []).map((x, i) => `<div class="row fi" data-i="${i}"><a href="${esc(x.url)}" target="_blank" rel="noopener">📎 ${esc(x.name || x.url)}</a><button type="button" class="btn sm ghost" data-rmf>✕</button></div>`).join('')}<div class="row"><input type="file" multiple data-up><input class="f" data-link placeholder="hoặc dán đường link tài liệu" style="flex:1;min-width:180px"></div><small class="mut">Tệp tải lên được lưu vào Google Drive của phòng (thư mục “Trang web”).</small></div>`;
+    case 'file': return `<div class="files" data-files="${f.k}">${(v || []).map((x, i) => `<div class="row fi" data-i="${i}"><a href="${esc(x.url)}" target="_blank" rel="noopener">📎 ${esc(x.name || x.url)}</a><button type="button" class="btn sm ghost" data-rmf>✕</button></div>`).join('')}<div class="row"><input type="file" multiple data-up><input class="f" data-link placeholder="hoặc dán đường link tài liệu" style="flex:1;min-width:180px"></div></div>`;
     case 'items': return `<div class="items" data-items="${f.k}"><table class="mini"><thead><tr>${f.cols.map(c => `<th>${esc(c.l)}</th>`).join('')}<th></th></tr></thead><tbody>${(v || []).map(x => itemRow(f, x)).join('')}</tbody></table><button type="button" class="btn sm" data-addi>+ Thêm dòng</button></div>`;
     default: return `<input class="f" ${nm} value="${esc(v ?? '')}" ${dis} ${f.ph ? `placeholder="${esc(f.ph)}"` : ''}>`;
   }
@@ -257,7 +291,7 @@ A.regEdit = (col, rec, fixed, preset) => {
   const d = A.DEFS[col]; rec = rec || {...(preset || {}), ...(fixed || {})};
   const isNew = !rec.id;
   const grouped = d.fields.filter(f => !f.hide);
-  const m = A.modal({title:(isNew ? 'Thêm: ' : 'Sửa: ') + d.one, wide:grouped.some(f => f.t === 'items' || f.t === 'checklist'), body:`${d.formNote ? `<p class="note">${d.formNote}</p>` : ''}<div class="form">${grouped.map(f => `${f.sec ? `<h3 class="w3 fsec">${esc(f.sec)}</h3>` : ''}<label class="fl ${['area','checklist','file','items'].includes(f.t) ? 'w3' : f.w === 2 ? 'w2' : ''}"><span>${esc(f.l)}${f.req ? ' *' : ''}</span>${inputFor(f, rec[f.k], fixed)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`).join('')}</div>`,
+  const m = A.modal({title:(isNew ? 'Thêm: ' : 'Sửa: ') + d.one, wide:grouped.some(f => f.t === 'items' || f.t === 'checklist'), body:`<div class="form">${grouped.map(f => `${f.sec ? `<h3 class="w3 fsec">${esc(f.sec)}</h3>` : ''}<label class="fl ${['area','checklist','file','items'].includes(f.t) ? 'w3' : f.w === 2 ? 'w2' : ''}"><span>${esc(f.l)}${f.req ? ' *' : ''}</span>${inputFor(f, rec[f.k], fixed)}${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`).join('')}</div>`,
     foot:`${isNew ? '' : '<button class="btn danger" data-del>Xóa</button><span style="flex:1"></span>'}<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
   const files = {};
   grouped.filter(f => f.t === 'file').forEach(f => { files[f.k] = (rec[f.k] || []).slice(); });
@@ -338,13 +372,13 @@ const secLabel = (a, page) => {
 const alertLi = (a, page) => `<li class="${bucket(a) === 'over' ? 'over' : bucket(a) === 'week' || bucket(a) === 'today' ? 'soon' : ''}"><div class="d">${A.fmt(a.due)}<small>${esc(A.rel(a.due))}</small></div><div class="t">${esc(a.title)}<small>${esc(secLabel(a, page))}${a.ref ? ' · ' + esc(a.ref) : ''}</small></div><button class="btn sm" data-go="${esc(A.normView(a.view))}">Mở</button></li>`;
 A.CUSTOM.notices = (el, {page}) => {
   const P = PAGES[page];
-  el.innerHTML = `<div class="vhead"><div><h2>Thông báo hằng ngày – ${esc(P.short)}</h2><p>Gom tự động từ mọi mục của trang ${esc(P.short)}: việc đã trễ hạn, việc đến hạn hôm nay và trong 7 ngày tới. Đánh dấu xong ở từng mục để hết nhắc.</p></div><span class="sp"></span>
-    <button class="btn" data-rep="1">Báo cáo ngày</button><button class="btn" data-rep="7">Báo cáo tuần</button><button class="btn" data-rep="30">Báo cáo tháng</button></div>
+  el.innerHTML = `<div class="vhead"><div><h2>Thông báo hằng ngày – ${esc(P.short)}</h2></div><span class="sp"></span>
+    <div class="btns"><button class="btn" data-rep="1">Báo cáo ngày</button><button class="btn" data-rep="7">Báo cáo tuần</button><button class="btn" data-rep="30">Báo cáo tháng</button></div></div>
     <div class="grid"><section class="panel c12"><div class="kpis" data-k></div></section>
     <section class="panel c7"><header><h2>Đã trễ hạn</h2></header><ul class="ledger" data-b="over"></ul></section>
     <section class="panel c5"><header><h2>Hôm nay</h2></header><ul class="ledger" data-b="today"></ul><header><h2>7 ngày tới</h2></header><ul class="ledger" data-b="week"></ul>
       <details><summary>Sắp tới (8–${A.cfg.window || 14} ngày)</summary><ul class="ledger" data-b="later"></ul></details></section>
-    <section class="panel c12" data-todo></section></div>`;
+    <div class="c12" data-todo></div></div>`;
   el.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) A.go(g.dataset.go); const r = e.target.closest('[data-rep]'); if(r) A.report(page, +r.dataset.rep); });
   const todoBox = $('[data-todo]', el);
   const offTodo = A.reg(todoBox, 'dailytodo', {fixed:{page}});
@@ -373,7 +407,7 @@ A.report = async (page, days) => {
   secs.push({h:`Việc đến hạn trong ${days === 1 ? 'hôm nay' : days + ' ngày tới'} (${soon.length})`, cols:['Hạn', 'Việc', 'Mục', 'Căn cứ'], rows:soon.map(a => [A.fmt(a.due), a.title, secLabel(a), a.ref || ''])});
   (A.REPORTS[page] ? A.REPORTS[page](days) : []).forEach(s => secs.push(s));
   const title = `Báo cáo ${label} – ${P.short} – ${A.fmt(today)}`;
-  const html = `<div class="rep">${secs.map(s => `<h3>${esc(s.h)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.rows ? (s.rows.length ? `<div class="tbox"><table><thead><tr>${s.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="mut">Không có.</p>') : ''}`).join('')}</div>`;
+  const html = `<div class="rep">${secs.map(s => `<h3>${esc(s.h)}</h3>${s.text ? `<p>${esc(s.text)}</p>` : ''}${s.rows ? (s.rows.length ? `<div class="tbox"><table class="stack"><thead><tr>${s.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${s.rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${esc(s.cols[i])}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="mut">Không có.</p>') : ''}`).join('')}</div>`;
   const m = A.modal({title, wide:true, body:html, foot:`<button class="btn" data-copy>Sao chép</button><button class="btn" data-print>In / lưu PDF</button><button class="btn" data-xls>Tải Excel</button><button class="btn pri" data-x>Đóng</button>`});
   $('[data-copy]', m.el).onclick = async () => {
     const txt = [title].concat(secs.map(s => `\n${s.h}\n` + (s.text || '') + (s.rows || []).map(r => '- ' + r.filter(Boolean).join(' | ')).join('\n'))).join('\n');

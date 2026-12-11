@@ -316,15 +316,15 @@ App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
 App.ctx = {};
 let cleanup = null, routeSeq = 0;
-App.V = '20261211a';
+App.V = '20261211b';
 App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
-  const raw = decodeURIComponent((location.hash || '').slice(1)) || 'tong-quan';
+  const raw = decodeURIComponent((location.hash || '').slice(1)) || 'evn';
   const R = App.resolve ? App.resolve(raw) : {top:raw, view:raw, title:raw};
   if(R.redirect){ location.replace('#' + R.redirect); return; }
   App.route = R;
-  App.$$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === R.top));
-  const on = $('.nav a.on'), nv = $('.nav'); if(on && nv && nv.scrollWidth > nv.clientWidth) nv.scrollTo({left:on.offsetLeft - nv.clientWidth / 2 + on.offsetWidth / 2, behavior:'smooth'});
+  if(App.renderHeader) App.renderHeader(R);
+  const on = $('.nav a.on'), nv = $('.nav'); if(on && nv && nv.scrollWidth > nv.clientWidth) nv.scrollTo({left:on.offsetLeft - nv.clientWidth / 2 + on.offsetWidth / 2, behavior:'instant'});
   document.title = `${R.title} · QT2 Contract Desk`;
   const main = $('main');
   if(cleanup){ try{ cleanup(); }catch(e){} cleanup = null; }
@@ -353,16 +353,25 @@ App.go = id => { if(location.hash === '#' + id) route(); else location.hash = id
 App.reroute = route;
 function header(){
   const h = document.createElement('div'); h.className = 'top';
-  h.innerHTML = `<div class="row1"><div class="brand"><b>QT2 Contract Desk</b><span>HĐ EPC 10/2026/QT2-EVNPMB2-PC-LILAMA · Phòng KH-HĐ</span></div><span class="sp"></span>
+  h.innerHTML = `<div class="row1"><div class="psw"><button class="pbtn" id="pbtn" aria-haspopup="menu" aria-expanded="false"><span class="pbadge" id="pbB"></span><span class="pl" id="pbT"></span><span class="car" aria-hidden="true">▾</span><span class="badge" id="pbN" hidden></span></button><div class="pmenu" id="pmenu" role="menu" hidden></div></div>
+  <span class="sp"></span>
   <form class="qs" role="search"><span aria-hidden="true">⌕</span><input id="gq" placeholder="Tra cứu: điều khoản, BLTU, 4.4, phạt chậm…" autocomplete="off"></form>
+  <a class="ib qsm" href="#tra-cuu" title="Tra cứu" aria-label="Tra cứu">⌕</a>
   <button class="ib" id="bell" title="Cảnh báo" aria-label="Cảnh báo">🔔<span class="badge" id="bellN" hidden>0</span></button>
   <button class="ib" id="theme" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối"></button>
   <button class="ib" id="gear" title="Cài đặt ngày gốc" aria-label="Cài đặt">⚙</button></div>
-  <nav class="nav">${App.TOP.map(n => `<a href="#${n[0]}" data-v="${n[0]}">${n[1]}<span class="n" hidden></span></a>`).join('')}</nav>`;
+  <nav class="nav" id="snav" aria-label="Các mục"></nav>`;
   document.body.prepend(h);
   $('.qs', h).addEventListener('submit', e => { e.preventDefault(); App.pendingQuery = $('#gq').value.trim(); App.go('tra-cuu'); });
   $('#bell', h).onclick = openAlerts;
   $('#gear', h).onclick = openSettings;
+  const pb = $('#pbtn', h), pm = $('#pmenu', h);
+  const shut = () => { pm.hidden = true; pb.setAttribute('aria-expanded', 'false'); };
+  pb.onclick = e => { e.stopPropagation(); const o = pm.hidden; pm.hidden = !o; pb.setAttribute('aria-expanded', String(o)); if(o && App.paintMenu) App.paintMenu(pm); };
+  document.addEventListener('click', e => { if(!pm.hidden && !e.target.closest('.psw')) shut(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') shut(); });
+  pm.addEventListener('click', e => { if(e.target.closest('a')) shut(); });
+  window.addEventListener('hashchange', shut);
   const tb = $('#theme', h), paintT = () => { tb.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾'; };
   tb.onclick = () => { const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = d; try{ localStorage.setItem('qt2.theme', d); }catch(e){} paintT(); };
   paintT();
@@ -378,8 +387,7 @@ function updateBadges(){
   const A = App.alerts(); App.lastAlerts = A;
   const over = A.filter(a => a.lvl === 'over').length;
   const b = $('#bellN'); if(b){ b.hidden = !A.length; b.textContent = A.length; b.style.background = over ? '' : 'var(--ochre)'; }
-  const per = {}; A.forEach(a => { if(a.lvl !== 'over') return; (App.pagesOf ? App.pagesOf(a) : [a.view]).forEach(p => { per[p] = (per[p] || 0) + 1; }); });
-  App.$$('.nav a').forEach(a => { const n = $('.n', a); const v = per[a.dataset.v]; n.hidden = !v; n.textContent = v || ''; });
+  if(App.paintBadges) App.paintBadges(A);
 }
 function openAlerts(){
   const A = App.lastAlerts || App.alerts();

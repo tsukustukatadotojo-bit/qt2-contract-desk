@@ -42,7 +42,7 @@ const guard = e => { e.preventDefault(); e.returnValue = ''; };
 function pill(){
   let p = document.getElementById('uppill'); const left = Q.filter(x => x.st !== 'xong' && x.st !== 'lỗi').length;
   if(!left && !Q.some(x => x.st === 'lỗi')){ if(p) p.remove(); return; }
-  if(!p){ p = document.createElement('button'); p.id = 'uppill'; p.className = 'uppill'; p.onclick = () => App.go('thu-vien'); document.body.appendChild(p); }
+  if(!p){ p = document.createElement('button'); p.id = 'uppill'; p.className = 'uppill'; p.onclick = () => App.go('tai-lieu/thu-vien'); document.body.appendChild(p); }
   const bytes = Q.reduce((s, x) => s + x.file.size, 0), sent = Q.reduce((s, x) => s + x.file.size * (x.st === 'xong' ? 1 : x.p || 0), 0);
   p.textContent = left ? `⬆ Đang tải lên Drive: còn ${left} tệp · ${bytes ? Math.round(sent / bytes * 100) : 0}%` : '⚠ Có tệp tải lỗi – bấm để xem';
 }
@@ -117,7 +117,7 @@ async function load(id, quiet){
 }
 function paintT(){
   const box = document.getElementById('libt'); if(!box || !cur) return;
-  A.$('#crumbs').innerHTML = crumbs.map((c, i) => `<a href="#thu-vien" data-c="${i}">${esc(c.name)}</a>`).join(' <span class="mut">›</span> ');
+  A.$('#crumbs').innerHTML = crumbs.map((c, i) => `<a href="#tai-lieu/thu-vien" data-c="${i}">${esc(c.name)}</a>`).join(' <span class="mut">›</span> ');
   A.$$('#crumbs [data-c]').forEach(a => a.onclick = e => { e.preventDefault(); crumbs = crumbs.slice(0, +a.dataset.c + 1); A.ls.set('lib.crumbs', crumbs); load(crumbs[crumbs.length - 1].id); });
   const f = filter.toLowerCase();
   const items = cur.items.filter(x => !f || x.name.toLowerCase().includes(f));
@@ -146,7 +146,7 @@ A.register('thu-vien', {async render(el){
   const L = lib();
   el.innerHTML = `<div class="vhead"><div><h1>Thư viện hồ sơ hợp đồng</h1><p>Toàn bộ tài liệu hợp đồng (Part I–V, bản vẽ, hình ảnh, bản scan, HSNL, hồ sơ thanh toán…) nằm trên Google Drive của phòng, giữ nguyên tệp gốc, không giới hạn dung lượng mỗi tệp. Bấm tên tệp để mở ngay trên trình duyệt.</p></div></div><div id="libwrap"></div>`;
   const W = A.$('#libwrap', el);
-  if(!L){ W.innerHTML = `<section class="panel"><div class="empty">Thư viện Google Drive có trên bản web của phòng (GitHub). Ở bản này dùng mục <a href="#tai-lieu">Kho tài liệu</a>.</div></section>`; return; }
+  if(!L){ W.innerHTML = `<section class="panel"><div class="empty">Thư viện Google Drive có trên bản web của phòng (GitHub). Ở bản này dùng mục <a href="#tai-lieu/nhap">Nhập dữ liệu</a>.</div></section>`; return; }
   if(!window.QT2_SCRIPT_V){ W.innerHTML = '<div class="loading">Đang kết nối Google Drive…</div>'; for(let i = 0; i < 100 && !window.QT2_SCRIPT_V; i++) await new Promise(r => setTimeout(r, 200)); if(!el.isConnected) return; }
   if(!L.ok){ W.innerHTML = `<section class="panel"><h2>Cần cập nhật Apps Script (Code.gs phiên bản 2)</h2><p>Kho dữ liệu vẫn chạy bình thường. Để tải tệp không giới hạn dung lượng và xem thư viện: mở Google Sheet “QT2 Contract Desk – dữ liệu chung” → Extensions → Apps Script → dán đè Code.gs mới → Lưu → Deploy → Manage deployments → bút chì → Version: New version → Deploy, cấp quyền khi được hỏi. Sau đó tải lại trang này.</p></section>`; return; }
   W.innerHTML = `<div class="grid"><section class="panel c9" id="drop"><header><nav id="crumbs" class="crumbs"></nav><span class="sp"></span><small class="mut" id="libsum"></small></header>
@@ -156,7 +156,7 @@ A.register('thu-vien', {async render(el){
     <section class="panel"><header><h2>Tìm trong nội dung</h2></header><form id="sf" class="row"><input class="f" id="sq" placeholder="VD: Hold point, retention, 4.4…" style="flex:1"><button class="btn pri">Tìm</button></form><div id="libs" class="hits"></div></section>
     <section class="panel" id="libquota" hidden></section>
     <section class="panel"><header><h2>Đang tải lên</h2></header><div id="libq"></div></section>
-    <section class="panel"><header><h2>Lưu ý</h2></header><ul class="notes">
+    <section class="panel howto"><header><h2>Lưu ý</h2></header><ul class="notes">
      <li><b>Nén bản scan</b> (bật mặc định): PDF scan và ảnh JPG lớn được chuyển về ~150 dpi, giữ màu – mộc đỏ, chữ ký vẫn rõ, nhẹ đi 3–8 lần. PDF có chữ giữ nguyên. Bỏ tích khi cần giữ độ nét gốc (bản vẽ chi tiết).</li>
      <li>Tệp lớn được chia nhỏ 8 MB/lần gửi – chỉ giới hạn bởi dung lượng Google Drive. Đừng đóng trang khi đang tải.</li>
      <li>PDF/Word/Excel được đọc chữ ngay trên máy để tra cứu. Bản scan và ảnh: bấm “Đọc chữ (OCR)”. Bản vẽ giữ nguyên để mở xem.</li>
