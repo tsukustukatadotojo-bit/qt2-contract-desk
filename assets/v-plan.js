@@ -179,8 +179,10 @@ function oblView(box){
 }
 const VIEWS = {todo:todoView, obl:oblView, ms:msView, pl4:pl4View, claim:claimView, eot:eotView, p369:p369View};
 A.register('ke-hoach', {render(el){
-  el.innerHTML = `<div class="vhead"><div><h1>Kế hoạch & việc tổng thầu phải làm</h1><p>Hạn được tính từ mốc PL3, PL4 và các điều khoản PCC theo ngày gốc trong Cài đặt (⚙). Đánh dấu xong để hệ thống ngừng nhắc.</p></div></div>
-  <div class="tabs" role="tablist">${TABS.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb"></div>`;
+  const CT = A.ctx || {}, SHOW = CT.tabs ? TABS.filter(t => CT.tabs.includes(t[0])) : TABS;
+  if(!SHOW.some(t => t[0] === tab)) tab = SHOW[0][0];
+  el.innerHTML = `${CT.embed ? '' : `<div class="vhead"><div><h1>Kế hoạch & việc tổng thầu phải làm</h1><p>Hạn được tính từ mốc PL3, PL4 và các điều khoản PCC theo ngày gốc trong Cài đặt (⚙). Đánh dấu xong để hệ thống ngừng nhắc.</p></div></div>`}
+  <div class="tabs" role="tablist" ${SHOW.length < 2 ? 'hidden' : ''}>${SHOW.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb"></div>`;
   const box = A.$('#tb', el);
   const paint = () => VIEWS[tab](box);
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; A.ls.set('plan.tab', tab); el.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); paint(); });

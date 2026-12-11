@@ -17,16 +17,17 @@ function edit(col, r = {}){
   const d = A.$('[data-del]', m.el); if(d) d.onclick = async () => { if(await A.confirm('Xóa dòng này?')){ await A.del(col, r.id); m.close(); } };
 }
 A.register('so-theo-doi', {render(el){
+  const CT = A.ctx || {}; if(CT.tabs && !CT.tabs.includes(tab)) tab = CT.tabs[0];
   el.innerHTML = `<div class="vhead"><div><h1>Thư mời chào giá & thư đến – đi</h1><p>Sổ theo dõi thư mời chào giá (QTII-LLM-TMCG-xxxx/2026) và công văn đến/đi với EVNPMB2. Hạn nộp chào giá sắp tới hiện trong chuông cảnh báo.</p></div><span class="sp"></span><button class="btn pri" id="add">+ Thêm</button></div>
    <div class="grid"><section class="panel c12"><div class="row"><div class="tabs" id="tb"></div><span style="flex:1"></span><div class="chips" id="fd"></div><input class="f" id="q" placeholder="Tìm số thư, nội dung, nhà thầu…" style="width:260px"></div><div class="tbox" style="max-height:70vh"><table class="stack" id="t"></table></div></section></div>`;
   A.$('#add', el).onclick = () => edit(tab);
   A.$('#q', el).oninput = e => { q = e.target.value.toLowerCase(); paint(); };
   const paint = () => {
-    A.$('#tb', el).innerHTML = [['rfq', `Thư mời chào giá (${A.list('rfq').length})`], ['letters', `Thư đến – đi (${A.list('letters').length})`]].map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
+    A.$('#tb', el).innerHTML = [['rfq', `Thư mời chào giá (${A.list('rfq').length})`], ['letters', `Thư đến – đi (${A.list('letters').filter(r => !CT.party || CT.party(r)).length})`]].filter(t => !CT.tabs || CT.tabs.includes(t[0])).map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('');
     A.$$('#tb [data-t]', el).forEach(b => b.onclick = () => { tab = b.dataset.t; A.ls.set('reg.tab', tab); paint(); });
     A.$('#fd', el).innerHTML = tab === 'letters' ? [['', 'Tất cả'], ['Thư đến', 'Đến'], ['Thư đi', 'Đi']].map(c => `<button class="chip ${fdir === c[0] ? 'on' : ''}" data-d="${c[0]}">${c[1]}</button>`).join('') : '';
     A.$$('#fd [data-d]', el).forEach(b => b.onclick = () => { fdir = b.dataset.d; paint(); });
-    const L = A.list(tab).filter(r => (!q || JSON.stringify(r).toLowerCase().includes(q)) && (tab !== 'letters' || !fdir || r.dir === fdir));
+    const L = A.list(tab).filter(r => tab !== 'letters' || !CT.party || CT.party(r)).filter(r => (!q || JSON.stringify(r).toLowerCase().includes(q)) && (tab !== 'letters' || !fdir || r.dir === fdir));
     const today = A.today();
     if(tab === 'rfq'){
       L.sort((a, b) => (b.issued || '9').localeCompare(a.issued || '9'));

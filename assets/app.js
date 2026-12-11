@@ -51,6 +51,7 @@ const emit = () => { App.listeners.forEach(f => { try{ f(); }catch(e){ console.e
 
 /* ---------- data store ---------- */
 const COLS = ['hsnl','contracts','claims','taskstate','tasks','checks','pkgstate','decisions','techpoints','docs','negosum','rfq','letters','oblstate'];
+App.COLS = COLS;
 App.cfg = {};
 App.list = name => App.store[name] || [];
 App.byId = (name, id) => App.list(name).find(x => x.id === id);
@@ -236,7 +237,7 @@ App.alerts = () => {
   App.tasks().forEach(t => {
     if(t.done || !t.due) return;
     const st = App.status(t.due, false, win);
-    if(st === 'over' || st === 'soon') push(st, t.title, t.due, 'ke-hoach', t.ref, t.cat);
+    if(st === 'over' || st === 'soon'){ push(st, t.title, t.due, 'ke-hoach', t.ref, t.cat); A[A.length - 1].party = t.party; }
   });
   App.list('hsnl').forEach(h => {
     const s = App.hsnlState(h);
@@ -248,36 +249,38 @@ App.alerts = () => {
     const st = App.status(r.deadline, false, 5); if(st === 'over' || st === 'soon') push(st, `Hạn nộp chào giá ${r.no || ''}: ${r.name}`, r.deadline, 'so-theo-doi', 'Sổ TMCG', 'Mua sắm');
   });
   App.list('contracts').forEach(c => {
+    const cv = App.isEpc && App.isEpc(c) ? 'evn/thanh-toan/hop-dong' : 'ntp/hop-dong', cvp = App.isEpc && App.isEpc(c) ? 'evn/thanh-toan/hop-dong' : 'ntp/thanh-toan';
     (c.securities || []).forEach(s => {
-      if(s.status === 'Chưa phát hành'){ if(s.dueSubmit){ const st = App.status(s.dueSubmit, false, win); if(st !== 'later') push(st, `Phải nộp ${s.type} – ${c.no || c.name}`, s.dueSubmit, 'hop-dong', s.ref || '', 'Bảo lãnh'); } return; }
+      if(s.status === 'Chưa phát hành'){ if(s.dueSubmit){ const st = App.status(s.dueSubmit, false, win); if(st !== 'later') push(st, `Phải nộp ${s.type} – ${c.no || c.name}`, s.dueSubmit, cv, s.ref || '', 'Bảo lãnh'); } return; }
       const d = App.secDue(s); if(!d) return;
-      if(App.diff(today, d.expiry) < 0) push('over', `${s.type} đã hết hạn – ${c.no || c.name}`, d.expiry, 'hop-dong', s.ref || '', 'Bảo lãnh');
-      else if(App.diff(today, d.submit) <= 0) push('over', `Hạn nộp bản gia hạn ${s.type} (trước hết hạn ${d.lead} ngày) – ${c.no || c.name}`, d.submit, 'hop-dong', 'PCC 4.2 / PL7 / PCC 4.24', 'Bảo lãnh');
-      else if(App.diff(today, d.decide) <= 0) push('soon', `Còn ≤28 ngày đến hạn ${s.type}: quyết định gia hạn – ${c.no || c.name}`, d.decide, 'hop-dong', 'PCC 4.2 / PL7', 'Bảo lãnh');
-      else if(App.diff(today, d.decide) <= win) push('soon', `Sắp đến mốc 28 ngày trước hạn ${s.type} – ${c.no || c.name}`, d.decide, 'hop-dong', '', 'Bảo lãnh');
+      if(App.diff(today, d.expiry) < 0) push('over', `${s.type} đã hết hạn – ${c.no || c.name}`, d.expiry, cv, s.ref || '', 'Bảo lãnh');
+      else if(App.diff(today, d.submit) <= 0) push('over', `Hạn nộp bản gia hạn ${s.type} (trước hết hạn ${d.lead} ngày) – ${c.no || c.name}`, d.submit, cv, 'PCC 4.2 / PL7 / PCC 4.24', 'Bảo lãnh');
+      else if(App.diff(today, d.decide) <= 0) push('soon', `Còn ≤28 ngày đến hạn ${s.type}: quyết định gia hạn – ${c.no || c.name}`, d.decide, cv, 'PCC 4.2 / PL7', 'Bảo lãnh');
+      else if(App.diff(today, d.decide) <= win) push('soon', `Sắp đến mốc 28 ngày trước hạn ${s.type} – ${c.no || c.name}`, d.decide, cv, '', 'Bảo lãnh');
     });
     (c.payments || []).forEach(p => {
       if(p.status === 'Đã thanh toán') return;
       if(p.status === 'Đã nộp hồ sơ' && p.submitDate){
         const due = App.addDays(p.submitDate, +(c.payDays || 42));
         const st = App.status(due, false, 7);
-        if(st === 'over') push('over', `Quá hạn thanh toán: ${p.name} – ${c.no || c.name} (tính chi phí tài chính GCC 14.8)`, due, 'hop-dong', 'PCC 14.7', 'Thanh toán');
-        else if(st === 'soon') push('soon', `Sắp đến hạn CĐT thanh toán: ${p.name}`, due, 'hop-dong', 'PCC 14.7', 'Thanh toán');
+        if(st === 'over') push('over', `Quá hạn thanh toán: ${p.name} – ${c.no || c.name} (tính chi phí tài chính GCC 14.8)`, due, cvp, 'PCC 14.7', 'Thanh toán');
+        else if(st === 'soon') push('soon', `Sắp đến hạn CĐT thanh toán: ${p.name}`, due, cvp, 'PCC 14.7', 'Thanh toán');
       } else if(p.plan){
         const st = App.status(p.plan, false, win);
-        if(st === 'over' || st === 'soon') push(st, `Nộp hồ sơ thanh toán: ${p.name} – ${c.no || c.name}`, p.plan, 'hop-dong', p.ref || '', 'Thanh toán');
+        if(st === 'over' || st === 'soon') push(st, `Nộp hồ sơ thanh toán: ${p.name} – ${c.no || c.name}`, p.plan, cvp, p.ref || '', 'Thanh toán');
       }
     });
   });
   App.list('claims').forEach(c => {
     if(c.closed || !c.aware) return;
     const nd = App.addDays(c.aware, c.kind === 'exceptional' ? 14 : 28);
-    if(!c.noticeDate){ const st = App.status(nd, false, 10); if(st !== 'later') push(st === 'over' ? 'over' : 'soon', `Notice ${c.kind === 'exceptional' ? '18.2' : '20.2.1'}: ${c.title}`, nd, 'ke-hoach', c.kind === 'exceptional' ? 'GCC 18.2 (14 ngày)' : 'GCC 20.2.1 (28 ngày)', 'Claim/EOT'); }
+    if(!c.noticeDate){ const st = App.status(nd, false, 10); if(st !== 'later') push(st === 'over' ? 'over' : 'soon', `Notice ${c.kind === 'exceptional' ? '18.2' : '20.2.1'}: ${c.title}`, nd, 'evn/khieu-nai/su-kien', c.kind === 'exceptional' ? 'GCC 18.2 (14 ngày)' : 'GCC 20.2.1 (28 ngày)', 'Claim/EOT'); }
     const fd = App.addDays(c.aware, 84);
-    if(!c.fullDate){ const st = App.status(fd, false, 14); if(st !== 'later') push(st === 'over' ? 'over' : 'soon', `Hồ sơ claim chi tiết: ${c.title}`, fd, 'ke-hoach', 'GCC 20.2.4 (84 ngày)', 'Claim/EOT'); }
+    if(!c.fullDate){ const st = App.status(fd, false, 14); if(st !== 'later') push(st === 'over' ? 'over' : 'soon', `Hồ sơ claim chi tiết: ${c.title}`, fd, 'evn/khieu-nai/su-kien', 'GCC 20.2.4 (84 ngày)', 'Claim/EOT'); }
   });
   // procurement steps (only within window)
   if(App.pkgSchedule) App.pkgSchedule().forEach(s => { if(s.done || !s.due) return; const st = App.status(s.due, false, win); if(st !== 'later') push(st, `${s.pkg}: ${s.t}`, s.due, 'mua-sam', s.ref, 'Mua sắm'); });
+  if(App.extAlerts) try{ App.extAlerts(win).forEach(a => A.push(a)); }catch(e){ console.warn('extAlerts', e); }
   A.sort((a, b) => (a.lvl === b.lvl ? 0 : a.lvl === 'over' ? -1 : 1) || (a.due || '').localeCompare(b.due || ''));
   return A;
 };
@@ -306,38 +309,48 @@ App.pkgSchedule = () => {
 };
 
 /* ---------- views & router ---------- */
-const NAV = [
-  ['tong-quan','Tổng quan','v-index.js'], ['ke-hoach','Kế hoạch','v-plan.js'], ['mua-sam','Mua sắm','v-proc.js'],
-  ['hsnl','HSNL NTP','v-hsnl.js'], ['hop-dong','Hợp đồng','v-contracts.js'], ['phu-luc','Phụ lục','v-appx.js'],
-  ['ma-tran','Ma trận HĐ','v-matrix.js'], ['thuong-thao','Thương thảo','v-nego.js'], ['so-theo-doi','Thư & chào giá','v-reg.js'], ['tra-cuu','Tra cứu','v-ask.js'], ['tai-lieu','Kho tài liệu','v-docs.js'], ['thu-vien','Thư viện HĐ','v-lib.js']];
-App.NAV = NAV;
+/* legacy single-page ids → script file (still used by the EVN / PC / NTP pages, which embed these views) */
+const VIEWFILES = {'tong-quan':'v-index.js','ke-hoach':'v-plan.js','mua-sam':'v-proc.js','hsnl':'v-hsnl.js','hop-dong':'v-contracts.js','phu-luc':'v-appx.js',
+  'ma-tran':'v-matrix.js','thuong-thao':'v-nego.js','so-theo-doi':'v-reg.js','tra-cuu':'v-ask.js','tai-lieu':'v-docs.js','thu-vien':'v-lib.js'};
+App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
-let current = null, cleanup = null, routeSeq = 0;
+App.ctx = {};
+let cleanup = null, routeSeq = 0;
+App.V = '20261211a';
+App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
-  let id = (location.hash || '').slice(1) || 'tong-quan';
-  if(!NAV.find(n => n[0] === id)) id = 'tong-quan';
-  App.$$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === id));
+  const raw = decodeURIComponent((location.hash || '').slice(1)) || 'tong-quan';
+  const R = App.resolve ? App.resolve(raw) : {top:raw, view:raw, title:raw};
+  if(R.redirect){ location.replace('#' + R.redirect); return; }
+  App.route = R;
+  App.$$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === R.top));
   const on = $('.nav a.on'), nv = $('.nav'); if(on && nv && nv.scrollWidth > nv.clientWidth) nv.scrollTo({left:on.offsetLeft - nv.clientWidth / 2 + on.offsetWidth / 2, behavior:'smooth'});
-  const nav = NAV.find(n => n[0] === id);
-  document.title = `${nav[1]} · QT2 Contract Desk`;
+  document.title = `${R.title} · QT2 Contract Desk`;
   const main = $('main');
   if(cleanup){ try{ cleanup(); }catch(e){} cleanup = null; }
-  current = id; const tok = ++routeSeq;
+  const tok = ++routeSeq;
   main.innerHTML = '<div class="loading">Đang tải…</div>';
   try{
-    if(!App.views[id]) await App.script('assets/' + nav[2]);
-    if(tok !== routeSeq) return;
-    /* each visit gets a fresh container, so listeners a view attaches to it disappear with it */
-    const box = document.createElement('div'); box.className = 'view'; main.replaceChildren(box);
-    const r = await App.views[id].render(box);
+    let box = document.createElement('div'); box.className = 'view';
+    if(R.frame){ box = R.frame(box); }
+    App.ctx = R.ctx || {};
+    let r;
+    if(R.custom){ main.replaceChildren(R.root || box); r = await R.custom(box); }
+    else {
+      const v = await App.loadView(R.view);
+      if(tok !== routeSeq) return;
+      /* each visit gets a fresh container, so listeners a view attaches to it disappear with it */
+      main.replaceChildren(R.root || box);
+      r = await v.render(box);
+    }
     if(tok !== routeSeq){ if(typeof r === 'function') try{ r(); }catch(e){} return; }
     cleanup = typeof r === 'function' ? r : null;
     main.focus({preventScroll:true});
-    window.scrollTo(0, 0);
+    if(!R.keepScroll) window.scrollTo(0, 0);
   }catch(e){ console.error(e); main.innerHTML = `<div class="empty">Không tải được trang này (${App.esc(e.message)}). Thử tải lại.</div>`; }
 }
 App.go = id => { if(location.hash === '#' + id) route(); else location.hash = id; };
-
+App.reroute = route;
 function header(){
   const h = document.createElement('div'); h.className = 'top';
   h.innerHTML = `<div class="row1"><div class="brand"><b>QT2 Contract Desk</b><span>HĐ EPC 10/2026/QT2-EVNPMB2-PC-LILAMA · Phòng KH-HĐ</span></div><span class="sp"></span>
@@ -345,7 +358,7 @@ function header(){
   <button class="ib" id="bell" title="Cảnh báo" aria-label="Cảnh báo">🔔<span class="badge" id="bellN" hidden>0</span></button>
   <button class="ib" id="theme" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối"></button>
   <button class="ib" id="gear" title="Cài đặt ngày gốc" aria-label="Cài đặt">⚙</button></div>
-  <nav class="nav">${NAV.map(n => `<a href="#${n[0]}" data-v="${n[0]}">${n[1]}<span class="n" hidden></span></a>`).join('')}</nav>`;
+  <nav class="nav">${App.TOP.map(n => `<a href="#${n[0]}" data-v="${n[0]}">${n[1]}<span class="n" hidden></span></a>`).join('')}</nav>`;
   document.body.prepend(h);
   $('.qs', h).addEventListener('submit', e => { e.preventDefault(); App.pendingQuery = $('#gq').value.trim(); App.go('tra-cuu'); });
   $('#bell', h).onclick = openAlerts;
@@ -365,7 +378,7 @@ function updateBadges(){
   const A = App.alerts(); App.lastAlerts = A;
   const over = A.filter(a => a.lvl === 'over').length;
   const b = $('#bellN'); if(b){ b.hidden = !A.length; b.textContent = A.length; b.style.background = over ? '' : 'var(--ochre)'; }
-  const per = {}; A.forEach(a => { if(a.lvl === 'over') per[a.view] = (per[a.view] || 0) + 1; });
+  const per = {}; A.forEach(a => { if(a.lvl !== 'over') return; (App.pagesOf ? App.pagesOf(a) : [a.view]).forEach(p => { per[p] = (per[p] || 0) + 1; }); });
   App.$$('.nav a').forEach(a => { const n = $('.n', a); const v = per[a.dataset.v]; n.hidden = !v; n.textContent = v || ''; });
 }
 function openAlerts(){
@@ -407,5 +420,6 @@ async function boot(){
   route();
   updateBadges();
 }
-boot();
+App.boot = boot;
+App.updateBadges = () => updateBadges();
 }

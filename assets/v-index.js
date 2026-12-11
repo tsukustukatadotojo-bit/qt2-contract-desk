@@ -54,8 +54,8 @@ const LIMITS = [
   ['≥ 21 ngày', 'Notice tạm dừng do CĐT vi phạm', 'GCC 16.1'], ['30 ngày', 'Hòa giải trước khi kiện VIAC', 'PCC 21'],
 ];
 A.register('tong-quan', {render(el){
-  el.innerHTML = `<div class="vhead"><div><h1>Bảng điều khiển hợp đồng</h1><p>Toàn bộ việc phải làm, thời hạn và cảnh báo của HĐ EPC Quảng Trạch II – tổng hợp tự động từ Phụ lục, ĐKHĐ và dữ liệu phòng đã nhập.</p></div><span class="sp"></span><span class="mut" id="dbst"></span></div>
-  <div id="cfgwarn"></div>
+  el.innerHTML = `<div class="vhead"><div><h1>Tổng quan</h1><p>Toàn bộ việc phải làm, thời hạn và cảnh báo của HĐ EPC Quảng Trạch II – tổng hợp tự động từ Phụ lục, ĐKHĐ và dữ liệu phòng đã nhập.</p></div><span class="sp"></span><span class="mut" id="dbst"></span></div>
+  <div id="cfgwarn"></div><div id="hubsum"></div>
   <div class="grid">
     <section class="panel c12"><div id="kpis" class="kpis"></div></section>
     <section class="panel c7"><header><h2>Cảnh báo & việc cần làm</h2><span class="sp"></span><button class="btn sm" data-go="ke-hoach">Mở kế hoạch</button></header><ul class="ledger" id="todo"></ul></section>
@@ -75,6 +75,7 @@ A.register('tong-quan', {render(el){
     const B = A.base();
     A.$('#cfgwarn', el).innerHTML = (!B.ED || !B.KOM) && A.dbState === 'ok' ? `<div class="alert soon" style="margin-bottom:12px"><div><b>Chưa nhập ${!B.ED ? 'ngày hiệu lực (ED)' : ''}${!B.ED && !B.KOM ? ' và ' : ''}${!B.KOM ? 'ngày KOM' : ''}.</b> Các hồ sơ tính theo ED/KOM (QAP, Codes & Standards, Working Plan, kế hoạch thanh toán…) chưa có hạn.</div><button class="btn sm x" id="setcfg">Nhập ngay</button></div>` : '';
     const sc = A.$('#setcfg', el); if(sc) sc.onclick = () => A.$('#gear').click();
+    if(A.homeSummary) A.homeSummary(A.$('#hubsum', el));
     const AL = A.alerts(); const over = AL.filter(a => a.lvl === 'over'), soon = AL.filter(a => a.lvl === 'soon');
     const hs = A.list('hsnl').map(h => A.hsnlState(h)); const wait = hs.filter(s => s.k === 'wait').length, waitOver = hs.filter(s => s.k === 'wait' && s.due < A.today()).length;
     const secs = AL.filter(a => a.sub === 'Bảo lãnh').length;

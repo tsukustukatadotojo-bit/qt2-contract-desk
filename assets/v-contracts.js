@@ -9,7 +9,8 @@ function editContract(c = {}){
     <label class="fl"><span>Số hợp đồng</span><input class="f" name="no" value="${esc(c.no || '')}"></label>
     <label class="fl w2"><span>Tên / nội dung</span><input class="f" name="name" value="${esc(c.name || '')}"></label>
     <label class="fl"><span>Đối tác</span><input class="f" name="party" value="${esc(c.party || '')}"></label>
-    <label class="fl"><span>Loại</span><select class="f" name="type">${['HĐ EPC chính (với CĐT)','HĐ thầu phụ','HĐ mua sắm thiết bị/vật tư','HĐ dịch vụ','Khác'].map(o => `<option ${c.type === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="fl"><span>Loại</span><select class="f" name="type">${['HĐ EPC chính (với CĐT)','HĐ / thỏa thuận với PC (liên danh)','HĐ thầu phụ','HĐ mua sắm thiết bị/vật tư','HĐ dịch vụ','Khác'].map(o => `<option ${c.type === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="fl"><span>Bên mình ký</span><select class="f" name="signer">${['','Tổng công ty ký','Ban dự án ký (≤ 5 tỷ)','Ký theo ủy quyền riêng của TGĐ'].map(o => `<option value="${o}" ${(c.signer || (c.no ? A.signerOf(c) : '')) === o ? 'selected' : ''}>${o || '—'}</option>`).join('')}</select></label>
     <label class="fl"><span>Giá trị</span><input class="f" name="value" value="${esc(c.value || '')}" placeholder="VD: 639.835.870 USD + 8.341 tỷ VND"></label>
     <label class="fl"><span>Ngày ký</span><input class="f" type="date" name="signDate" value="${esc(c.signDate || '')}"></label>
     <label class="fl"><span>Hạn thanh toán (ngày từ khi nhận hồ sơ)</span><input class="f" type="number" name="payDays" value="${esc(c.payDays || 42)}"></label>
@@ -75,17 +76,18 @@ function detail(box, c){
   box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => editSec(c, +b.dataset.s));
 }
 A.register('hop-dong', {render(el){
-  el.innerHTML = `<div class="vhead"><div><h1>Hợp đồng, mốc thanh toán & bảo lãnh</h1><p>HĐ EPC chính và các HĐ thầu phụ/mua sắm: số HĐ, đợt thanh toán, hồ sơ phải nộp, hạn BLTU – BLHĐ – BLBH. Hệ thống nhắc mốc 28 ngày và hạn nộp bản gia hạn.</p></div><span class="sp"></span><button class="btn pri" id="add">+ Thêm hợp đồng</button></div>
+  const CT = A.ctx || {}; if(CT.sel) sel = CT.sel;
+  el.innerHTML = `<div class="vhead"><div><h1>${esc(CT.title || 'Hợp đồng, mốc thanh toán & bảo lãnh')}</h1><p>HĐ EPC chính và các HĐ thầu phụ/mua sắm: số HĐ, đợt thanh toán, hồ sơ phải nộp, hạn BLTU – BLHĐ – BLBH. Hệ thống nhắc mốc 28 ngày và hạn nộp bản gia hạn.</p></div><span class="sp"></span><button class="btn pri" id="add">+ Thêm hợp đồng</button></div>
   <div class="split"><div><input class="f" id="q" placeholder="Tìm số HĐ, đối tác…" style="margin-bottom:8px"><div class="list" id="l"></div>
-  <details class="panel" style="margin-top:12px"><summary>Quy định thanh toán & bảo lãnh trong HĐ EPC</summary><div class="tbox" style="max-height:420px;margin-top:8px"><table class="stack"><thead><tr><th>Nghiệp vụ</th><th>Giá trị</th><th>Mốc / hạn</th></tr></thead><tbody>${A.data.contract.payments.map(p => `<tr><td data-l="Nghiệp vụ"><b>${esc(p.op)}</b><br><small>${esc(p.grp)} · ${esc(p.src)}</small></td><td data-l="Giá trị"><small>${esc(p.val)}</small></td><td data-l="Mốc"><small>${esc(p.due)}</small></td></tr>`).join('')}</tbody></table></div></details></div>
+  <details class="panel" style="margin-top:12px" ${CT.filter === 'ntp' || CT.filter === 'pc' ? 'hidden' : ''}><summary>Quy định thanh toán & bảo lãnh trong HĐ EPC</summary><div class="tbox" style="max-height:420px;margin-top:8px"><table class="stack"><thead><tr><th>Nghiệp vụ</th><th>Giá trị</th><th>Mốc / hạn</th></tr></thead><tbody>${A.data.contract.payments.map(p => `<tr><td data-l="Nghiệp vụ"><b>${esc(p.op)}</b><br><small>${esc(p.grp)} · ${esc(p.src)}</small></td><td data-l="Giá trị"><small>${esc(p.val)}</small></td><td data-l="Mốc"><small>${esc(p.due)}</small></td></tr>`).join('')}</tbody></table></div></details></div>
   <div class="stack2" id="d"></div></div>`;
-  A.$('#add', el).onclick = () => editContract();
+  A.$('#add', el).onclick = () => editContract(CT.filter === 'epc' ? {type:'HĐ EPC chính (với CĐT)'} : CT.filter === 'pc' ? {type:'HĐ / thỏa thuận với PC (liên danh)'} : CT.filter === 'ntp' ? {type:'HĐ thầu phụ'} : {});
   A.$('#q', el).oninput = e => { q = e.target.value.toLowerCase(); paint(); };
   const paint = () => {
-    const L = A.list('contracts').filter(c => !q || JSON.stringify([c.no, c.name, c.party]).toLowerCase().includes(q)).sort((a, b) => (a.type || '').localeCompare(b.type || '') || (a.no || '').localeCompare(b.no || ''));
-    if(!sel && L[0]) sel = L[0].id;
+    const L = A.list('contracts').filter(c => !CT.filter || A.contractSide(c) === CT.filter).filter(c => !q || JSON.stringify([c.no, c.name, c.party]).toLowerCase().includes(q)).sort((a, b) => (a.type || '').localeCompare(b.type || '') || (a.no || '').localeCompare(b.no || ''));
+    if((!sel || !L.some(c => c.id === sel)) && L[0]) sel = L[0].id;
     const al = A.alerts();
-    A.$('#l', el).innerHTML = L.map(c => { const n = al.filter(a => a.view === 'hop-dong' && a.title.includes(c.no || c.name)).length; return `<div class="it ${c.id === sel ? 'on' : ''}" data-id="${esc(c.id)}"><div style="flex:1"><b>${esc(c.no || '(chưa có số)')}</b><div class="mut">${esc(c.name || '')}</div><small>${esc(c.party || '')} · ${esc(c.type || '')}</small></div>${n ? `<span class="tag red">${n}</span>` : ''}</div>`; }).join('') || '<div class="empty" style="margin:10px">Chưa có hợp đồng.</div>';
+    A.$('#l', el).innerHTML = L.map(c => { const n = al.filter(a => a.view === 'hop-dong' && a.title.includes(c.no || c.name)).length; return `<div class="it ${c.id === sel ? 'on' : ''}" data-id="${esc(c.id)}"><div style="flex:1"><b>${esc(c.no || '(chưa có số)')}</b><div class="mut">${esc(c.name || '')}</div><small>${esc(c.party || '')} · ${esc(c.type || '')}${A.contractSide(c) === 'ntp' ? ' · <b>' + esc(c.signer || A.signerOf(c)) + '</b>' : ''}</small></div>${n ? `<span class="tag red">${n}</span>` : ''}</div>`; }).join('') || '<div class="empty" style="margin:10px">Chưa có hợp đồng.</div>';
     el.querySelectorAll('.it').forEach(i => i.onclick = () => { sel = i.dataset.id; A.ls.set('ct.sel', sel); paint(); });
     detail(A.$('#d', el), A.byId('contracts', sel));
   };

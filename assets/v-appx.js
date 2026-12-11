@@ -61,6 +61,7 @@ async function paintTab(box){
 }
 let setTab;
 A.register('phu-luc', {render(el){
+  if(A.ctx && A.ctx.tab) tab = A.ctx.tab;
   el.innerHTML = `<div class="vhead"><div><h1>Phụ lục hợp đồng 1–14</h1><p>Phụ lục có thứ tự ưu tiên cao nhất (PCC 1.5). PL5, 6, 7, 8, 9 là các mục phòng HĐ theo dõi liên tục.</p></div></div><div class="tabs">${TABS.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb"></div>`;
   const box = A.$('#tb', el);
   setTab = t => { tab = t; A.ls.set('appx.tab', t); el.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x.dataset.t === t)); paintTab(box); };

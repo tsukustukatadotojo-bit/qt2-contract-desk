@@ -65,6 +65,7 @@ async function paint(box){
   }
 }
 A.register('ma-tran', {render(el){
+  if(A.ctx && A.ctx.tab) tab = A.ctx.tab;
   el.innerHTML = `<div class="vhead"><div><h1>Ma trận hợp đồng</h1><p>230 điều/tiểu khoản: quyền – nghĩa vụ – vi phạm – claim/EOT, 25 bẫy, thời hạn, lá chắn. Mỗi điều mở được toàn văn PCC (ưu tiên) và GCC, tiếng Anh và tiếng Việt.</p></div></div><div class="tabs">${TABS.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb"><div class="loading">Đang tải ma trận…</div></div>`;
   const box = A.$('#tb', el);
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; A.ls.set('mx.tab', tab); el.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); box.innerHTML = '<div class="loading">Đang tải…</div>'; paint(box); });

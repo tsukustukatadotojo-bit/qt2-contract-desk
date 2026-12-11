@@ -116,6 +116,7 @@ async function paint(box){
 }
 let setTab;
 A.register('thuong-thao', {render(el){
+  if(A.ctx && A.ctx.tab) tab = A.ctx.tab;
   el.innerHTML = `<div class="vhead"><div><h1>Thương thảo & hồ sơ kỹ thuật</h1><p>Part II – biên bản thương thảo hợp đồng & kỹ thuật (ưu tiên 2), biên bản hoàn thiện HĐ, hồ sơ kỹ thuật liên danh, yêu cầu và các đợt làm rõ của CĐT (Part IV).</p></div><span class="sp"></span><input class="f" id="q" placeholder="Lọc nội dung…" style="width:240px"></div>
   <div class="tabs">${TABS.map(t => `<button class="tab ${tab === t[0] ? 'on' : ''}" data-t="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb"><div class="loading">Đang tải biên bản…</div></div>`;
   const box = A.$('#tb', el);
