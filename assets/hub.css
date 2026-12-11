@@ -126,3 +126,13 @@ table.evm tr.eg td{background:var(--soft);font-weight:650;font-size:13px}
   .qsm{display:none!important}
 }
 @media (max-width:700px){.stack tr.grp td:not(:first-child){display:none}.stack tr.grp td:first-child{padding-inline-start:0}.stack tr.grp td:first-child::before{display:none}}
+/* nhận dạng file theo dõi thật */
+.prof{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.pfrow{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.pfrow input{margin-top:3px;flex:none}
+.pfrow span{min-width:0}
+.pfrow small{display:inline;color:var(--mut)}
+.pfrow .chip{pointer-events:none;margin:0 4px;padding:1px 8px}
+.imp details{margin:8px 0}
+.imp details small{display:block;margin-top:6px;line-height:1.5;word-break:break-word}
+tr.tot td{border-top:2px solid var(--line)}

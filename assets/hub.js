@@ -32,6 +32,7 @@ const PAGES = {
       {k:'nhan-luc', l:'Nhân lực & thiết bị', custom:'dailyRes'}]},
     {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
       {k:'theo-doi', l:'Bảng theo dõi thanh toán EPC', custom:'epctrack'},
+      {k:'doanh-thu', l:'Doanh thu theo hạng mục', custom:'epcrev'},
       {k:'hop-dong', l:'Mốc thanh toán & bảo lãnh trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Hợp đồng EPC – mốc thanh toán & bảo lãnh'}},
       {k:'pl7', l:'Điều kiện thanh toán Phụ lục 7', view:'phu-luc', ctx:{tab:'p7'}}]},
     {k:'hop-dong', l:'Hợp đồng EPC', subs:[
@@ -51,7 +52,8 @@ const PAGES = {
       {k:'van-chuyen', l:'Vận chuyển & huy động', reg:'mobplan'},
       {k:'bao-cao', l:'Báo cáo ngày / 3 tuần / tháng', reg:'progrep'}]},
     {k:'bao-lanh', l:'Bảo lãnh & bảo hiểm', subs:[
-      {k:'bao-lanh', l:'Bảo lãnh với CĐT', view:'hop-dong', ctx:{filter:'epc', title:'Bảo lãnh & mốc thanh toán – Hợp đồng EPC'}},
+      {k:'lilama', l:'Bảo lãnh LILAMA nộp CĐT', reg:'jvsec'},
+      {k:'bao-lanh', l:'Bảo lãnh trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Bảo lãnh & mốc thanh toán – Hợp đồng EPC'}},
       {k:'bao-hiem', l:'Bảo hiểm', reg:'insur'},
       {k:'pl6', l:'Yêu cầu bảo hiểm Phụ lục 6', view:'phu-luc', ctx:{tab:'p6'}}]},
     {k:'khieu-nai', l:'Phát sinh, khiếu nại, EOT', subs:[
@@ -86,7 +88,9 @@ const PAGES = {
   ntp:{short:'NTP', label:'Nhà thầu phụ', name:'Các nhà thầu phụ', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'hop-dong', l:'Sổ hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Sổ hợp đồng nhà thầu phụ'}},
-    {k:'thanh-toan', l:'Theo dõi thanh toán', custom:'ntppay'},
+    {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
+      {k:'theo-doi', l:'Bảng theo dõi thanh toán', custom:'ntppay'},
+      {k:'kiem-tra', l:'Kiểm tra hồ sơ thanh toán', reg:'hsttchk'}]},
     {k:'dong-tien', l:'Kế hoạch dòng tiền', custom:'cashflow'},
     {k:'bao-lanh', l:'Bảo lãnh', custom:'ntpsec'},
     {k:'phat-sinh', l:'Phát sinh, khiếu nại, bảo hiểm', reg:'ntpclaims'},

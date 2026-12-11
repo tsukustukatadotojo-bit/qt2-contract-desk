@@ -404,25 +404,29 @@ A.CUSTOM.ntppay = el => {
 
 /* =================================================================== BẢNG ĐÁNH GIÁ HỒ SƠ NĂNG LỰC */
 const CRIT = [
-  {g:'Pháp lý & tài chính', k:'dkkd', l:'Đăng ký kinh doanh (scan bản gốc hoặc có dấu đỏ)', kw:['giay chung nhan dang ky doanh nghiep', 'dang ky kinh doanh', 'dang ky doanh nghiep', 'business registration', 'ma so doanh nghiep', 'gpkd', 'dkkd']},
-  {g:'Pháp lý & tài chính', k:'bctc', l:'Báo cáo tài chính 3 năm gần nhất (có dấu đỏ)', kw:['bao cao tai chinh', 'bang can doi ke toan', 'ket qua hoat dong kinh doanh', 'financial statement', 'bctc', 'bao cao kiem toan']},
-  {g:'Pháp lý & tài chính', k:'cic', l:'Ngân hàng / CIC (CIC nợ nhóm 1 là đạt)', kw:['cic', 'trung tam thong tin tin dung', 'no nhom 1', 'xac nhan ngan hang', 'du no', 'tin dung']},
-  {g:'Pháp lý & tài chính', k:'iso', l:'Chứng chỉ ISO (còn hiệu lực)', kw:['iso 9001', 'iso 14001', 'iso 45001', 'iso']},
-  {g:'Pháp lý & tài chính', k:'phep', l:'Giấy phép / chứng chỉ chuyên ngành', kw:['chung chi nang luc', 'giay phep', 'nang luc hoat dong xay dung', 'license']},
-  {g:'Năng lực', k:'htt', l:'Hợp đồng tương tự (10 năm)', kw:['hop dong tuong tu', 'bien ban nghiem thu', 'thanh ly hop dong', 'taking over', 'hop dong so', 'cong trinh tuong tu']},
-  {g:'Năng lực', k:'ns', l:'Nhân sự (sơ đồ tổ chức, CV, chứng chỉ)', kw:['so do to chuc', 'ly lich', 'curriculum vitae', 'bang cap', 'nhan su chu chot', 'danh sach nhan su', 'chung chi hanh nghe']},
-  {g:'Năng lực', k:'tb', l:'Thiết bị thi công (sở hữu / thuê, kiểm định)', kw:['danh sach thiet bi', 'thiet bi thi cong', 'kiem dinh', 'dang kiem', 'may thi cong']},
-  {g:'Tiêu chí trình CĐT', k:'nm', l:'Địa điểm sản xuất / nhà máy', kw:['nha may', 'dia diem san xuat', 'xuong san xuat', 'factory', 'co so san xuat']},
-  {g:'Tiêu chí trình CĐT', k:'cs', l:'Công suất, chủng loại so với khối lượng và tiến độ', kw:['cong suat', 'san luong', 'nang luc san xuat', 'capacity', 'tien do cung cap']},
-  {g:'Tiêu chí trình CĐT', k:'vc', l:'Kế hoạch vận chuyển đến công trường', kw:['van chuyen', 'phuong an van chuyen', 'transport', 'giao hang']},
-  {g:'Hồ sơ theo mẫu CĐT', k:'tyd', l:'Thư ý định tham gia Quảng Trạch II', kw:['thu y dinh', 'letter of intent', 'y dinh tham gia']},
-  {g:'Hồ sơ theo mẫu CĐT', k:'ck20', l:'Cam kết không sự cố / vi phạm hợp đồng 20 năm', kw:['20 nam', 'cam ket khong', 'khong xay ra su co', 'khong vi pham']},
-  {g:'Hồ sơ theo mẫu CĐT', k:'bcdg', l:'Báo cáo đánh giá của Nhà thầu', kw:['bao cao danh gia']},
-  {g:'Hồ sơ theo mẫu CĐT', k:'brc', l:'Giới thiệu công ty (brochure)', kw:['gioi thieu cong ty', 'brochure', 'company profile', 'ho so nang luc', 'profile']},
-  {g:'Hồ sơ theo mẫu CĐT', k:'uq', l:'Ủy quyền của hãng (nếu không phải nhà sản xuất)', kw:['giay uy quyen', 'authorization', 'uy quyen', 'dai ly']}];
+  {g:'Điều kiện chung của hợp đồng (LILAMA tự kiểm soát)', k:'c1', code:'1', l:'1. Không giao thầu phụ quá 60% khối lượng (trừ NTP đặc biệt và phần tự mua sắm)', kw:[]},
+  {g:'Điều kiện chung của hợp đồng (LILAMA tự kiểm soát)', k:'c2', code:'2', l:'2. NTP đặc biệt (tuabin khí, tuabin hơi, HRSG, DCS, máy phát, MBA tăng áp, chạy thử) theo PL hợp đồng – không được thay', kw:[]},
+  {g:'3. Năng lực và uy tín', k:'brc', code:'3.1', l:'3.1 Giới thiệu công ty (brochure: lĩnh vực, kinh nghiệm)', kw:['gioi thieu cong ty', 'brochure', 'company profile', 'ho so nang luc', 'profile', 'catalog']},
+  {g:'3. Năng lực và uy tín', k:'dkkd', code:'3.2', l:'3.2 Giấy đăng ký kinh doanh (công chứng)', kw:['giay chung nhan dang ky doanh nghiep', 'dang ky kinh doanh', 'dang ky doanh nghiep', 'business registration', 'business license', 'ma so doanh nghiep', 'gpkd', 'dkkd']},
+  {g:'3. Năng lực và uy tín', k:'iso', code:'3.3', l:'3.3 Chứng chỉ ISO (còn hiệu lực)', kw:['iso 9001', 'iso 14001', 'iso 45001', 'iso']},
+  {g:'3. Năng lực và uy tín', k:'bctc', code:'3.4', l:'3.4 Báo cáo tài chính kiểm toán 3 năm gần nhất', kw:['bao cao tai chinh', 'bang can doi ke toan', 'ket qua hoat dong kinh doanh', 'financial statement', 'bctc', 'bao cao kiem toan']},
+  {g:'3. Năng lực và uy tín', k:'phep', code:'3.5', l:'3.5 Chứng chỉ / giấy phép chuyên ngành (nếu luật yêu cầu)', kw:['chung chi nang luc', 'giay phep', 'nang luc hoat dong xay dung', 'license']},
+  {g:'Kinh nghiệm và cam kết', k:'htt', code:'4', l:'4. Công trình tương tự trong 10 năm (NTP nước ngoài: có chứng nhận nghiệm thu)', kw:['hop dong tuong tu', 'bien ban nghiem thu', 'thanh ly hop dong', 'taking over', 'hop dong so', 'cong trinh tuong tu', 'similar project']},
+  {g:'Kinh nghiệm và cam kết', k:'tyd', code:'5', l:'5. Thư bày tỏ ý định tham gia dự án Quảng Trạch II', kw:['thu y dinh', 'letter of intent', 'y dinh tham gia', 'thu bay to']},
+  {g:'Kinh nghiệm và cam kết', k:'ck20', code:'6', l:'6. Cam kết không sự cố, không vi phạm hợp đồng trong 20 năm', kw:['20 nam', 'cam ket khong', 'khong xay ra su co', 'khong vi pham', 'declaration']},
+  {g:'Kinh nghiệm và cam kết', k:'bcdg', code:'7', l:'7. Báo cáo đánh giá của Nhà thầu EPC', kw:['bao cao danh gia', 'evaluation report']},
+  {g:'Kỹ thuật và tài chính', k:'ts', code:'8', l:'8. Thông số kỹ thuật, tiêu chuẩn chế tạo thiết bị', kw:['thong so ky thuat', 'technical specification', 'datasheet', 'data sheet', 'tieu chuan che tao']},
+  {g:'Kỹ thuật và tài chính', k:'uq', code:'9', l:'9. Xác nhận / ủy quyền của nhà sản xuất (nếu không trực tiếp sản xuất)', kw:['giay uy quyen', 'authorization', 'uy quyen', 'dai ly', 'manufacturer authorization']},
+  {g:'Kỹ thuật và tài chính', k:'cic', code:'10', l:'10. Xác nhận ngân hàng / CIC: không nợ xấu (NTP trong nước)', kw:['cic', 'trung tam thong tin tin dung', 'no nhom 1', 'xac nhan ngan hang', 'bank confirmation', 'du no', 'tin dung']},
+  {g:'Bổ sung cho NTP thi công, cung cấp vật liệu', cons:true, k:'ns', l:'Nhân sự (sơ đồ tổ chức, CV, chứng chỉ)', kw:['so do to chuc', 'ly lich', 'curriculum vitae', 'bang cap', 'nhan su chu chot', 'danh sach nhan su', 'chung chi hanh nghe']},
+  {g:'Bổ sung cho NTP thi công, cung cấp vật liệu', cons:true, k:'tb', l:'Thiết bị thi công (sở hữu / thuê, kiểm định)', kw:['danh sach thiet bi', 'thiet bi thi cong', 'kiem dinh', 'dang kiem', 'may thi cong']},
+  {g:'Bổ sung cho NTP thi công, cung cấp vật liệu', cons:true, k:'nm', l:'Địa điểm sản xuất / nhà máy', kw:['nha may', 'dia diem san xuat', 'xuong san xuat', 'factory', 'co so san xuat']},
+  {g:'Bổ sung cho NTP thi công, cung cấp vật liệu', cons:true, k:'cs', l:'Công suất, chủng loại so với khối lượng và tiến độ', kw:['cong suat', 'san luong', 'nang luc san xuat', 'capacity', 'tien do cung cap']},
+  {g:'Bổ sung cho NTP thi công, cung cấp vật liệu', cons:true, k:'vc', l:'Kế hoạch vận chuyển đến công trường', kw:['van chuyen', 'phuong an van chuyen', 'transport', 'giao hang']}];
 A.HSNL_CRIT = CRIT;
 const ST = {ok:{l:'Đạt', c:'ok'}, warn:{l:'Cần làm rõ', c:'warn'}, miss:{l:'Thiếu', c:'miss'}, na:{l:'Không áp dụng', c:'na'}};
-const critsOf = r => CRIT.concat((r.evalCrit || []).map((l, i) => ({g:'Tiêu chí riêng của gói', k:'x' + i, l})));
+const critFor = r => CRIT.filter(c => !c.cons || r.kind !== 'Thiết bị – vật tư');
+const critsOf = r => critFor(r).concat((r.evalCrit || []).map((l, i) => ({g:'Tiêu chí riêng của gói', k:'x' + i, l})));
 /* rà soát tự động một bộ hồ sơ */
 async function autoReview(r, bidder, files){
   A.toast(`Đang rà soát ${files.length} tệp của ${bidder}…`, 3000);
@@ -431,7 +435,7 @@ async function autoReview(r, bidder, files){
   for(const f of files){ let text = ''; try{ const d = await A.readFile(f); text = d.kind === 'sheet' ? d.sheets.map(s => s.rows.map(x => x.join(' ')).join(' ')).join(' ') : (d.text || ''); if(d.kind === 'text' && (d.scanned || text.replace(/\s/g, '').length < 60)) unread.push(f.name); }catch(e){ unread.push(f.name); } docs.push({name:f.name, raw:text, t:A.normText(text), fn:A.normText(f.name)}); }
   const up = await A.uploadFiles(files, `Đánh giá HSNL/${r.name}/${bidder}`);
   const E = {...(r.eval2 || {})}, t = today(), y = +t.slice(0, 4);
-  CRIT.forEach(c => {
+  critFor(r).filter(c => c.kw.length).forEach(c => {
     const cur = (E[c.k] || {})[bidder]; if(cur && cur.manual) return;
     const hit = docs.filter(d => c.kw.some(k => (' ' + d.t + ' ').includes(' ' + k + ' ') || (' ' + d.fn + ' ').includes(' ' + k + ' ')));
     let res = hit.length ? {st:'warn', note:'Có tài liệu – cần kiểm tra', src:hit.map(d => d.name).slice(0, 3).join(', ')} : {st:'miss', note:unread.length ? 'Không thấy (có tệp không đọc được)' : 'Không thấy trong hồ sơ', src:''};
@@ -447,7 +451,7 @@ async function autoReview(r, bidder, files){
   });
   const ef = {...(r.efiles || {})}; ef[bidder] = (ef[bidder] || []).concat(up.length ? up : files.map(f => ({name:f.name, url:''})));
   const V = {...(r.verdict || {})};
-  if(!(V[bidder] && V[bidder].manual)){ const miss = CRIT.filter(c => (E[c.k] || {})[bidder] && E[c.k][bidder].st === 'miss'), warn = CRIT.filter(c => (E[c.k] || {})[bidder] && E[c.k][bidder].st === 'warn'); V[bidder] = miss.length ? {v:'Không đạt', note:'Thiếu: ' + miss.map(c => c.l.split(' (')[0]).slice(0, 4).join('; ') + (miss.length > 4 ? '…' : '')} : warn.length ? {v:'Cần làm rõ', note:warn.length + ' mục cần kiểm tra'} : {v:'Đạt', note:''}; }
+  if(!(V[bidder] && V[bidder].manual)){ const miss = critFor(r).filter(c => (E[c.k] || {})[bidder] && E[c.k][bidder].st === 'miss'), warn = critFor(r).filter(c => (E[c.k] || {})[bidder] && E[c.k][bidder].st === 'warn'); V[bidder] = miss.length ? {v:'Không đạt', note:'Thiếu: ' + miss.map(c => c.l.split(' (')[0]).slice(0, 4).join('; ') + (miss.length > 4 ? '…' : '')} : warn.length ? {v:'Cần làm rõ', note:warn.length + ' mục cần kiểm tra'} : {v:'Đạt', note:''}; }
   const B = (r.bidders || []).slice(); if(!B.some(b => b.name === bidder)) B.push({name:bidder, hsnl:'Đã nộp'});
   await A.patch('ntpflow', r.id, {eval2:E, efiles:ef, verdict:V, bidders:B, evalUnread:{...(r.evalUnread || {}), [bidder]:unread}});
   A.toast(`Đã rà soát hồ sơ ${bidder}${unread.length ? ` – ${unread.length} tệp không đọc được, ghi là thiếu` : ''}`, 4500); A.refresh();
@@ -482,7 +486,7 @@ function exportEval(r){
 }
 A.CUSTOM.evalhsnl = el => {
   let pid = (A.ctx && A.ctx.pkg) || A.ls.get('ev.pkg', '');
-  el.innerHTML = `<div class="vhead"><div><h2>Bảng đánh giá hồ sơ năng lực nhà thầu</h2></div><span class="sp"></span><div class="btns"><button class="btn pri" data-up>⬆ Tải hồ sơ nhà thầu (tự rà soát)</button><button class="btn" data-nb>+ Nhà thầu</button><button class="btn" data-nc>+ Tiêu chí</button><button class="btn" data-xl>Tải Excel</button></div></div>
+  el.innerHTML = `<div class="vhead"><div><h2>Bảng đánh giá hồ sơ năng lực nhà thầu</h2></div><span class="sp"></span><div class="btns"><button class="btn pri" data-up>⬆ Tải hồ sơ nhà thầu (tự rà soát)</button><button class="btn" data-up2>⬆ Tải bảng đánh giá / bộ hồ sơ nén</button><button class="btn" data-nb>+ Nhà thầu</button><button class="btn" data-nc>+ Tiêu chí</button><button class="btn" data-xl>Tải Excel</button></div></div>
     <section class="panel"><div class="row"><label class="fl" style="flex:1;min-width:240px"><span>Gói thầu</span><select class="f" data-p></select></label><button class="btn" data-np style="align-self:flex-end">+ Gói mới</button></div><div class="legend ev-leg"><span><i class="ok"></i>Đạt</span><span><i class="warn"></i>Cần làm rõ</span><span><i class="miss"></i>Thiếu</span><span><i class="na"></i>Không áp dụng</span></div></section>
     <section class="panel" style="margin-top:12px"><div class="tbox evbox" style="max-height:74vh"><table class="evm" data-t></table></div><div data-files class="evfiles"></div></section>`;
   const paint = () => {
@@ -505,6 +509,7 @@ A.CUSTOM.evalhsnl = el => {
   $('[data-nc]', el).onclick = () => { const r = A.byId('ntpflow', pid); if(!r) return; const m = A.modal({title:'Thêm tiêu chí riêng của gói', body:`<input class="f" data-n placeholder="VD: Cọc PHC D600 loại A – chứng nhận hợp quy">`, foot:`<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Thêm</button>`}); $('[data-ok]', m.el).onclick = async () => { const v = $('[data-n]', m.el).value.trim(); if(!v) return; await A.patch('ntpflow', r.id, {evalCrit:(r.evalCrit || []).concat([v])}); m.close(); A.refresh(); }; };
   $('[data-up]', el).onclick = () => { const r = A.byId('ntpflow', pid); if(!r) return A.toast('Chọn hoặc tạo gói trước'); pickBidder(r, b => A.pickFile('.pdf,.docx,.xlsx,.xls,.jpg,.jpeg,.png', files => autoReview(A.byId('ntpflow', pid), b, files), true)); };
   $('[data-xl]', el).onclick = () => { const r = A.byId('ntpflow', pid); if(r) exportEval(r); };
+  $('[data-up2]', el).onclick = () => A.pickFile('.xlsx,.xls,.xlsm,.zip', f => A.openImport(f));
   paint(); return A.onChange(() => { if(A.idle()) paint(); });
 };
 

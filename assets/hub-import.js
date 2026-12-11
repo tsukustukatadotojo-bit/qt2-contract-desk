@@ -46,7 +46,14 @@ function parseXER(text){
 }
 A.readFile = async file => {
   const n = (file.name || '').toLowerCase();
-  if(n.endsWith('.xer')) return {kind:'xer', xer:parseXER(await file.text())};
+  if(n.endsWith('.xer')){ const buf = await file.arrayBuffer(); let t; try{ t = new TextDecoder('utf-8', {fatal:true}).decode(buf); }catch(e){ t = new TextDecoder('windows-1252').decode(buf); } return {kind:'xer', xer:parseXER(t)}; }
+  if(n.endsWith('.zip')){
+    await A.script('assets/vendor/jszip.min.js');
+    const dec = b => { try{ return new TextDecoder('utf-8', {fatal:true}).decode(b); }catch(e){ return new TextDecoder('windows-1252').decode(b); } };
+    const zip = await JSZip.loadAsync(file, {decodeFileName:dec});
+    const entries = []; zip.forEach((path, z) => entries.push({path:path.replace(/\/$/, ''), name:path.replace(/\/$/, '').split('/').pop(), dir:z.dir, size:(z._data && z._data.uncompressedSize) || 0, blob:() => z.async('blob')}));
+    return {kind:'zip', entries};
+  }
   if(/\.(xlsx|xlsm|xls|csv)$/.test(n)){
     await A.script(A.xlsxSrc());
     const wb = XLSX.read(await file.arrayBuffer(), {type:'array', raw:false, cellDates:false});
@@ -128,6 +135,8 @@ A.openImport = async (file, opt = {}) => {
   A.toast(`Đang đọc ${file.name}…`, 1800);
   let data; try{ data = await A.readFile(file); }catch(e){ return A.toast('Không đọc được file: ' + (e.message || e), 4200); }
   if(data.kind === 'text') return A.openDocFile(file, data, opt);
+  if(data.kind === 'zip') return A.openZip(file, data);
+  if(data.kind === 'sheet' && !opt.generic && A.matchProfile){ const p = A.matchProfile(data); if(p) return A.openProfile(file, data, p); }
   if(data.kind === 'xer'){ const s = A.SCHEMAS.sched; if(s && s.applyXer) return s.applyXer(file, data.xer); return; }
   const det = A.detectFile(data, opt.target) || {schema:opt.target || Object.keys(A.SCHEMAS)[0], sheet:0, header:0, map:{}};
   let sid = opt.target && A.SCHEMAS[opt.target] && det.schema !== opt.target ? opt.target : det.schema;
@@ -193,16 +202,16 @@ A.openDocFile = async (file, data, opt = {}) => {
 
 /* ---------- nút “Tải file lên” chung: nhận nhiều file, tự chuyển vào đúng bảng ---------- */
 A.openUpload = () => {
-  const m = A.modal({title:'Tải file lên – web tự cập nhật bảng', wide:true, body:`<div class="dz up-dz" data-dz><b>Kéo thả file vào đây</b><span class="mut">Excel, CSV, P6 (.xer), PDF, Word, ảnh</span><input type="file" multiple data-f hidden><button class="btn pri" data-pick>Chọn file</button></div><div class="stack2" data-l style="margin-top:10px"></div>`, foot:`<button class="btn" data-x>Đóng</button>`});
+  const m = A.modal({title:'Tải file lên – web tự cập nhật bảng', wide:true, body:`<div class="dz up-dz" data-dz><b>Kéo thả file vào đây</b><span class="mut">Excel, CSV, P6 (.xer), PDF, Word, ảnh, file nén .zip</span><input type="file" multiple data-f hidden><button class="btn pri" data-pick>Chọn file</button></div><div class="stack2" data-l style="margin-top:10px"></div>`, foot:`<button class="btn" data-x>Đóng</button>`});
   const L = $('[data-l]', m.el);
   const add = async files => {
     for(const f of files){
       const row = document.createElement('div'); row.className = 'uprow'; row.innerHTML = `<div><b>${esc(f.name)}</b><small class="mut">Đang đọc…</small></div>`; L.appendChild(row);
       try{
-        const data = await A.readFile(f); const det = A.detectFile(data);
-        const label = data.kind === 'xer' ? 'Tiến độ (file P6)' : det && !det.weak ? A.SCHEMAS[det.schema].label : data.kind === 'text' ? 'Hồ sơ / văn bản' : 'Chưa nhận ra';
+        const data = await A.readFile(f); const prof = A.matchProfile ? A.matchProfile(data) : null; const det = data.kind === 'sheet' && !prof ? A.detectFile(data) : null;
+        const label = data.kind === 'xer' ? 'Tiến độ (file P6)' : data.kind === 'zip' ? `File nén – ${data.entries.filter(e => !e.dir).length} tệp` : prof ? prof.label : det && !det.weak ? A.SCHEMAS[det.schema].label : data.kind === 'text' ? 'Hồ sơ / văn bản' : 'Chưa nhận ra';
         row.innerHTML = `<div><b>${esc(f.name)}</b><small class="mut">${esc(label)}</small></div><button class="btn sm pri">Mở</button>`;
-        row.querySelector('button').onclick = () => { m.close(); if(data.kind === 'text') A.openDocFile(f, data); else A.openImport(f, {target:det && det.schema}); };
+        row.querySelector('button').onclick = () => { m.close(); if(data.kind === 'text') A.openDocFile(f, data); else if(data.kind === 'zip') A.openZip(f, data); else if(prof) A.openProfile(f, data, prof); else A.openImport(f, {target:det && det.schema}); };
       }catch(e){ row.innerHTML = `<div><b>${esc(f.name)}</b><small class="red">Không đọc được: ${esc(e.message || e)}</small></div>`; }
     }
   };

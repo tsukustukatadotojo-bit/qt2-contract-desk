@@ -29,3 +29,22 @@ Dữ liệu các bảng mới lưu trong cùng Google Sheet (mỗi bảng một 
 - **EVN · Mua sắm · Bảng đánh giá hồ sơ năng lực**: tải hồ sơ của từng nhà thầu (PDF, Word, Excel) → web tự rà soát theo tiêu chí, tô xanh / vàng / đỏ.
 - Nút ⬆ trên thanh trên cùng: đưa file bất kỳ lên, web tự nhận ra loại file và đưa vào đúng bảng; file gốc lưu vào Thư viện (Trang web/Tải lên).
 - Mã nguồn: `assets/hub-import.js` (đọc file, nhận dạng cột, nhập dữ liệu) và `assets/hub-tables.js` (các bảng chính).
+
+## Đọc thẳng các file theo dõi của phòng (12/2026)
+
+Đưa file lên bằng nút ⬆ – web tự nhận ra loại sổ, hiện danh sách phần sẽ cập nhật (và các số khác với số đang có trên web) để chọn trước khi ghi. Chỉ thêm / sửa, không xóa dữ liệu cũ.
+
+| File đưa lên | Web cập nhật |
+|---|---|
+| Theo dõi HĐ NTP / theo dõi HSTT NTP (trang Danh sách NTP, LLM-NTP VND/USD, BLTHHĐ-BLTU-BLBH, Hạn hiệu lực BL, Kiểm tra HSTT, Thầu phụ / HĐ BDA) | Sổ hợp đồng NTP, các đợt thanh toán, bảo lãnh NTP, nhật ký kiểm tra hồ sơ thanh toán |
+| Theo dõi thanh toán HĐ EPC (TH Payment, TH DT theo HĐ, Bảo lãnh HĐ EPC) | Bảng thanh toán EPC, doanh thu theo hạng mục, bảo lãnh LILAMA nộp CĐT |
+| Bảng đánh giá nhiều nhà thầu (tiêu chí × nhà thầu) | Bảng đánh giá hồ sơ năng lực của gói |
+| Sổ HSNL NTP thiết bị (phiếu từng nhà thầu, Register 5B, vòng trình CĐT) | Bảng đánh giá theo gói, nhà thầu trong danh sách 5B, hồ sơ năng lực trình CĐT |
+| Bìa trình hồ sơ NTP (LILAMA → PC → EVNPMB2) | Hồ sơ năng lực trình CĐT (số bìa, ngày, phản hồi RFC/AWC/APP) |
+| Sổ thư mời chào giá & thư đến – đi | Sổ thư mời chào giá, sổ thư đến – đi |
+| Báo cáo nhân lực / thiết bị theo ngày (Manpower, Equipment) | Nhân lực & thiết bị trong Tiến độ thi công |
+| File P6 .xer | Tiến độ tổng thể (đã thử với file thật 4.666 công việc) |
+| .zip bộ hồ sơ năng lực (mỗi nhà thầu một thư mục, sắp theo mục 3.1 … 10) | Bảng đánh giá: mục có / thiếu hồ sơ, hạn ISO, số năm BCTC |
+| .zip bộ hồ sơ chọn thầu (thư mời, báo giá, biên bản thương thảo, hợp đồng) | Bộ soạn thảo & đàm phán |
+
+Tiêu chí đánh giá hồ sơ năng lực theo mẫu CĐT (Attachment III.10 – Checklist 01): 1, 2, 3.1–3.5, 4–10; nhóm bổ sung cho NTP thi công. Mã nguồn: `assets/hub-real.js`.
