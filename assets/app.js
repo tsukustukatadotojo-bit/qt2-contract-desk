@@ -65,7 +65,7 @@ async function initDb(){
   if(!App.db){ App.dbState = 'off'; clearTimeout(timer); emit(); return; }
   try{ App.me = App.user ? await App.user.me() : null; App.canWrite = App.user ? await App.user.can('data.write') : null; }catch(e){}
   let pending = COLS.length + 1;
-  const done = () => { if(--pending <= 0){ App.dbState = 'ok'; clearTimeout(timer); importSeed2(); } emit(); };
+  const done = () => { if(--pending <= 0){ App.dbState = 'ok'; clearTimeout(timer); importSeed2().then(() => { if(App.autoload) setTimeout(App.autoload, 1500); }); } emit(); };
   COLS.forEach(name => {
     let first = true;
     App.subs[name] = App.db.collection(name).onSnapshot(snap => {
@@ -316,7 +316,7 @@ App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
 App.ctx = {};
 let cleanup = null, routeSeq = 0;
-App.V = '20261211e';
+App.V = '20261211g';
 App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
   const raw = decodeURIComponent((location.hash || '').slice(1)) || 'evn';

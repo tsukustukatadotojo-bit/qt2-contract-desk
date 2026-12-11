@@ -48,3 +48,10 @@ Dữ liệu các bảng mới lưu trong cùng Google Sheet (mỗi bảng một 
 | .zip bộ hồ sơ chọn thầu (thư mời, báo giá, biên bản thương thảo, hợp đồng) | Bộ soạn thảo & đàm phán |
 
 Tiêu chí đánh giá hồ sơ năng lực theo mẫu CĐT (Attachment III.10 – Checklist 01): 1, 2, 3.1–3.5, 4–10; nhóm bổ sung cho NTP thi công. Mã nguồn: `assets/hub-real.js`.
+
+## Dữ liệu phòng gửi được web tự nạp (12/2026)
+
+- `data/autoload.bin` (mã hóa như các file dữ liệu khác) chứa các file theo dõi phòng gửi; `data/autoload-meta.bin` chỉ chứa mã lần nạp.
+- Người đầu tiên mở web sau khi cập nhật: web tự đọc các file theo đúng cách như khi tải bằng nút ⬆, ghép vào số liệu đang có (không xóa), lưu file gốc vào Thư viện và ghi nhật ký tải lên. Mỗi mã lần nạp chỉ chạy một lần.
+- Gói thầu đối chiếu theo **Phụ lục 5** của hợp đồng: tên file / thư mục (VD “Crane - hoist”), hạng mục ghi trong phiếu và tên nhà sản xuất → mục PL5B (VD mục XVIII Cranes and Hoists). Nhà thầu không có tên trong mục PL5 được đánh dấu – phải trình CĐT chấp thuận (PCC 4.4).
+- Trang mới theo bố cục file của phòng: NTP › Theo dõi thanh toán › **Sổ thanh toán theo hợp đồng** (như trang LLM-NTP, có giới hạn giao thầu phụ 60%); EVN › Theo dõi thanh toán › **Bảng kiểm hồ sơ thanh toán**; bảng bảo lãnh NTP thêm cột đối chiếu với HĐ và việc cần làm.

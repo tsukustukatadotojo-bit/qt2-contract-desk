@@ -3,7 +3,7 @@
 {
 const A = App, esc = A.esc, $ = A.$, N = A.normText;
 const F = (k, l, t = 'text', o = {}) => ({k, l, t, ...o});
-['hsttchk', 'epcrev'].forEach(c => { if(!A.COLS.includes(c)) A.COLS.push(c); });
+['hsttchk', 'epcrev', 'epcdocs'].forEach(c => { if(!A.COLS.includes(c)) A.COLS.push(c); });
 
 /* ---------------- tiện ích chung ---------------- */
 const S = v => v === null || v === undefined ? '' : String(v).replace(/\s+/g, ' ').trim();
@@ -80,20 +80,20 @@ const zeroish = v => isNum(v) ? v : /^khong$|^0$/.test(N(v)) ? 0 : S(v);
 const splitNoBank = s => { s = S(s); const i = s.search(/\s[–-]\s/); return i > 0 ? {no:s.slice(0, i).trim(), bank:s.slice(i + 3).trim()} : {no:s, bank:''}; };
 
 /* ================= 1. SỔ THEO DÕI HỢP ĐỒNG & THANH TOÁN NHÀ THẦU PHỤ ================= */
-A.profile({id:'ntpbook', label:'Sổ theo dõi hợp đồng & thanh toán nhà thầu phụ', route:'ntp/thanh-toan/theo-doi',
+A.profile({id:'ntpbook', label:'Sổ theo dõi hợp đồng & thanh toán nhà thầu phụ', route:'ntp/thanh-toan/so',
   test:d => (sheetBy(d, 'danh sach ntp') ? 3 : 0) + (d.sheets.some(s => /^llm ntp/.test(N(s.name))) ? 3 : 0) + (sheetBy(d, 'bl thhd bltu blbh', 'blthhd bltu blbh', 'han hieu luc bl') ? 1 : 0),
   parse:d => {
     const skipped = [], C = new Map(); // key -> {no, data, pays:[], secs:[]}
     const alias = {};
     const get = (no, name) => { const k = keyNo(no) || 'n:' + N(name); if(!C.has(k)) C.set(k, {no, name, data:{}, pays:[], secs:[]}); return C.get(k); };
     /* a) danh sách hợp đồng */
-    const ds = sheetBy(d, 'danh sach ntp');
-    if(ds){
+    const ds = sheetBy(d, 'danh sach ntp'); let epcVnd = null;
+    if(ds){ ds.rows.slice(0, 8).forEach(r => { const i = r.findIndex(c => /gia hd epc quy doi/.test(N(c))); if(i >= 0){ const v = r.slice(i + 1).find(isNum); if(v) epcVnd = v; } });
       const h = findRow(ds.rows, ['hop dong']) >= 0 ? ds.rows.slice(0, 25).findIndex(r => r.some(c => /^so (hop dong|hd)$/.test(N(c)))) : -1;
       if(h >= 0){
         const L = labels(ds.rows, h, 1);
         const c = {no:col(L, 'so hop dong', 'so hd'), abbr:col(L, 'viet tat'), party:col(L, 'ten day du', 'nha thau&!viet tat'), name:col(L, 'pham vi', 'noi dung'), ntpType:col(L, 'loai ntp', 'loai'), group:col(L, 'nhom theo doi', 'nhom'), cur:col(L, 'dong tien'),
-          v0:col(L, 'gthd chua thue&!quy doi'), vat:col(L, 'thue gtgt'), v1:col(L, 'gom thue'), sign:col(L, 'ngay ky'), appr:col(L, 'chap thuan'), adv:col(L, 'tam ung&!luy ke&!thu hoi'), rec:col(L, 'thu hoi'), ret:col(L, 'giu lai'), days:col(L, 'han tt'), dayType:col(L, 'loai ngay'), basis:col(L, 'can cu'), note:col(L, 'ghi chu', 'thong tin khac')};
+          in60:col(L, 'gioi han 60'), v0:col(L, 'gthd chua thue&!quy doi'), vat:col(L, 'thue gtgt'), v1:col(L, 'gom thue'), sign:col(L, 'ngay ky'), appr:col(L, 'chap thuan'), adv:col(L, 'tam ung&!luy ke&!thu hoi'), rec:col(L, 'thu hoi'), ret:col(L, 'giu lai'), days:col(L, 'han tt'), dayType:col(L, 'loai ngay'), basis:col(L, 'can cu'), note:col(L, 'ghi chu', 'thong tin khac')};
         ds.rows.slice(h + 1).forEach(r => {
           const no = S(at(r, c.no)); if(!no || /^tong/i.test(no)) return;
           const party = S(at(r, c.party)); if(!party && !S(at(r, c.abbr))){ skipped.push('Danh sách NTP: ' + no); return; }
@@ -102,7 +102,7 @@ A.profile({id:'ntpbook', label:'Sổ theo dõi hợp đồng & thanh toán nhà 
           const pd = num(at(r, c.days)), rawDays = S(at(r, c.days));
           const x = get(no, party); if(S(at(r, c.abbr))) alias[N(at(r, c.abbr))] = no;
           Object.assign(x.data, clean({no, party, abbr:S(at(r, c.abbr)), name:S(at(r, c.name)), ntpType:S(at(r, c.ntpType)), group:S(at(r, c.group)), value, signDate:iso(at(r, c.sign)), approveDate:iso(at(r, c.appr)),
-            advance:zeroish(at(r, c.adv)), recover:String(zeroish(at(r, c.rec))), retention:zeroish(at(r, c.ret)), payDays:pd || '', dayType:S(at(r, c.dayType)) || (/lam viec/.test(N(rawDays)) ? 'Ngày làm việc' : ''), terms:S(at(r, c.basis))}));
+            advance:zeroish(at(r, c.adv)), recover:String(zeroish(at(r, c.rec))), retention:zeroish(at(r, c.ret)), in60:/khong/.test(N(at(r, c.in60))) ? 'Không' : S(at(r, c.in60)) ? 'Có' : '', payDays:pd || '', dayType:S(at(r, c.dayType)) || (/lam viec/.test(N(rawDays)) ? 'Ngày làm việc' : ''), terms:S(at(r, c.basis))}));
           if(!x.data.terms && S(at(r, c.note))) x.data.payNote = S(at(r, c.note));
         });
       }
@@ -209,10 +209,11 @@ A.profile({id:'ntpbook', label:'Sổ theo dõi hợp đồng & thanh toán nhà 
     const commit = async pick => {
       const want = {c:pick.some(x => x.key === 'c'), p:pick.some(x => x.key === 'p'), s:pick.some(x => x.key === 's')};
       if(want.c || want.p || want.s) await writeContracts(want);
+      if(want.c && epcVnd && (A.cfg || {}).epcVnd !== epcVnd) await A.setCfg({epcVnd});
     };
     return {skipped, changes, commit, parts:[
       {key:'c', label:'Sổ hợp đồng nhà thầu phụ', n:known.filter(x => Object.keys(x.data).length > 2).length, note:nNew ? ` – ${nNew} hợp đồng mới` : ' – giá trị, ngày ký, điều kiện thanh toán, tờ trình', route:'ntp/hop-dong'},
-      {key:'p', label:'Theo dõi thanh toán (các đợt)', n:nPay, note:' – giá trị, ngày nhận hồ sơ, hạn trả, hóa đơn, tình trạng', route:'ntp/thanh-toan/theo-doi'},
+      {key:'p', label:'Theo dõi thanh toán (các đợt)', n:nPay, note:' – giá trị, ngày nhận hồ sơ, hạn trả, hóa đơn, tình trạng', route:'ntp/thanh-toan/so'},
       {key:'s', label:'Bảo lãnh của nhà thầu phụ', n:nSec, note:' – số, ngân hàng, giá trị, hiệu lực, việc cần làm', route:'ntp/bao-lanh'},
       {key:'k', label:'Nhật ký kiểm tra hồ sơ thanh toán', n:chk.length, note:` – ${chk.filter(x => /bat buoc/.test(N(x.level)) && !/da sua/.test(N(x.status))).length} lỗi bắt buộc sửa chưa xử lý`, route:'ntp/thanh-toan/kiem-tra', apply:async () => {
         const E = A.list('hsttchk'); const ops = chk.map(r => { const ex = E.find(x => N(x.ntp) === N(r.ntp) && N(x.batch) === N(r.batch) && N(x.content).slice(0, 60) === N(r.content).slice(0, 60)); return {path:`hsttchk/${ex ? ex.id : A.uid()}`, data:merge(ex, r)}; });
@@ -256,6 +257,14 @@ A.profile({id:'epcbook', label:'Sổ theo dõi thanh toán hợp đồng EPC', r
           note:[S(at(r, c.basis)) && 'Căn cứ ' + S(at(r, c.basis)), S(at(r, c.rule)), u && v ? `Dự kiến ${vnd(u)} USD + ${vnd(v)} VND` : '', S(at(r, c.note))].filter(Boolean).join('. ')})); }); } }
     parts.push({label:'Bảo lãnh LILAMA nộp CĐT', n:bonds.length, note:' – hạn nộp lần đầu, giá trị dự kiến, số BL khi có', route:'evn/bao-lanh/lilama', apply:async () => {
       const E = A.list('jvsec'); const ops = bonds.map(b => { const ex = E.find(x => x.member === 'LILAMA' && (N(x.title || '') === N(b.title) || (b.no && N(x.no) === N(b.no)))) || (!/bo sung|giu lai/.test(N(b.type)) ? E.find(x => x.member === 'LILAMA' && !x.title && x.type === b.type) : null); return {path:`jvsec/${ex ? ex.id : A.uid()}`, data:merge(ex, b)}; }); await A.batchWrite(ops); return {n:ops.length}; }});
+    /* d) bảng kiểm hồ sơ thanh toán theo loại khoản */
+    const hs = sheetBy(d, 'ho so thanh toan'), mx = {cols:[], rows:[], notes:[]};
+    if(hs){ const h = findRow(hs.rows, ['ho so', 'tam ung']); if(h >= 0){ const H = hs.rows[h]; const cw = H.findIndex(c => /ai lap|cap/.test(N(c)) && /dieu kien|lap/.test(N(c)));
+      mx.cols = H.slice(2, cw > 2 ? cw : undefined).map(S).filter(Boolean); let grp = '';
+      hs.rows.slice(h + 1).forEach(r => { const a = S(r[0]), b = S(r[1]); if(a && !b && /^[A-Z]\./.test(a)){ grp = a; return; } if(!b){ if(a && a.length > 20) mx.notes.push(a); return; }
+        mx.rows.push({grp, no:a, name:b, cells:mx.cols.map((_, i) => S(r[2 + i]).replace(/^✓$/, '✓')), who:cw > 0 ? S(r[cw]) : ''}); });
+      hs.rows.slice(0, h).forEach(r => { const a = S(r[0]); if(a && a.length > 30) mx.notes.push(a); }); } }
+    if(mx.rows.length) parts.push({label:'Bảng kiểm hồ sơ thanh toán EPC', n:mx.rows.length, note:` loại hồ sơ × ${mx.cols.length} loại khoản thanh toán`, route:'evn/thanh-toan/ho-so', apply:async () => { await A.batchWrite([{path:'epcdocs/matrix', data:{...mx, src:'Theo dõi thanh toán HĐ EPC – trang Hồ sơ thanh toán'}}]); return {n:mx.rows.length}; }});
     return {parts, skipped};
   }});
 
@@ -267,33 +276,81 @@ const keysOf = code => { code = S(code).replace(/\.$/, ''); if(code === '3') ret
 const critByText = t => { t = N(t); const C = A.HSNL_CRIT || []; const c = C.find(c => (c.kw || []).some(k => t.includes(k))); return c ? c.k : ''; };
 const stOfText = t => { const n = N(t); if(!n) return ''; if(/^(n a|khong ap dung)/.test(n)) return 'na'; if(/\bthieu\b|khong dat|khong phu hop|het han/.test(n)) return 'miss'; if(/yeu cau bo sung|can bo sung|lam ro|chua thay|can kiem tra/.test(n)) return 'warn'; if(/^(dat|chap nhan|da co|co\b)/.test(n)) return 'ok'; return 'warn'; };
 const shortName = s => S(s).replace(/\(.*?\)/g, '').replace(/\b(cong ty|co\.?|ltd\.?|jsc|inc\.?)\b/gi, '').trim();
-/* đoán hạng mục (gói) theo danh sách nhà sản xuất PL5B của hợp đồng */
-let SUBS = null;
-async function guessItems(names){
-  if(!SUBS){ try{ SUBS = await A.json('subs.json'); }catch(e){ SUBS = {a:[], b:[]}; } }
-  const rows = (SUBS.b || []).concat(SUBS.a || []);
-  return names.map(n => { const tok = N(n).split(' ').filter(w => w.length >= 4 && !STOPW.test(w))[0] || N(n).split(' ')[0];
-    if(!tok || tok.length < 3) return [];
-    return [...new Set(rows.filter(r => N(r.name).split(' ').includes(tok) || N(r.name).startsWith(tok)).map(r => S(r.item)))]; });
+/* ---------------- PHỤ LỤC 5: gói (mục La Mã của PL5B), hạng mục, nhà sản xuất ---------------- */
+let P5 = null;
+const sing = w => w.length > 4 && w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
+const P5STOP = /^(and|of|the|for|to|in|with|on|by|a|an|system|systems|plant|equipment|including|accessories|associated|other|others|if|any|specify|cung|cap|goi|thau|hang|muc|va|cac|thiet|bi|he|thong|nha|ho|so|nang|luc)$/;
+const ptoks = s => [...new Set(N(s).split(' ').filter(w => w.length > 1 && !/^\d+$/.test(w) && !P5STOP.test(w)).map(sing))];
+A.pl5Index = async () => {
+  if(P5) return P5;
+  let D; try{ D = await A.json('subs.json'); }catch(e){ D = {a:[], b:[]}; }
+  const sys = []; let cur = null; const roman = x => /^[IVXLC]+$/.test(x);
+  (D.b || []).forEach(r => { const no = S(r.no), item = S(r.item), name = S(r.name), grp = S(r.grp); if(!item || /ghi chu/.test(N(grp))) return;
+    const head = !name && (roman(no) || (/^\d+(\.\d+)?$/.test(no) && !/^\(\d+\)|^others?\b|^other,/i.test(item)));
+    if(head){ const key = `PL5B|${N(grp)}|${no}|${N(item)}`; cur = sys.find(x => x.key === key); if(!cur){ cur = {key, src:'PL5B', grp, no, name:item, items:[]}; sys.push(cur); } return; }
+    if(!cur || cur.grp !== grp){ cur = {key:`PL5B|${N(grp)}|`, src:'PL5B', grp, no:'', name:grp, items:[]}; sys.push(cur); }
+    let it = cur.items.find(i => N(i.name) === N(item)); if(!it){ it = {name:item, no, makers:[]}; cur.items.push(it); }
+    if(name) it.makers.push({name, origin:S(r.origin), loc:S(r.loc)}); });
+  (D.a || []).forEach(r => { const item = S(r.item), name = S(r.name); if(!item || /ghi chu/.test(N(r.grp))) return; const key = `PL5A|${N(item)}`; let x = sys.find(y => y.key === key); if(!x){ x = {key, src:'PL5A', grp:S(r.grp), no:S(r.no), name:item, items:[{name:item, makers:[]}]}; sys.push(x); } if(name) x.items[0].makers.push({name, origin:S(r.origin), loc:S(r.loc)}); });
+  sys.forEach(x => { x.t = ptoks(x.name); x.items.forEach(i => i.t = ptoks(i.name)); });
+  return P5 = sys;
+};
+A.pl5Ref = x => x ? `${x.src}${x.grp ? ' · ' + x.grp : ''}${x.no ? ' · mục ' + x.no : ''} · ${x.name}` : '';
+/* tên gói / tên file → mục PL5 */
+A.pl5Find = async text => {
+  const T = new Set(ptoks(text)); if(!T.size) return null; const sys = await A.pl5Index(); let best = null;
+  sys.forEach(x => { const sh = x.t.length && x.t.every(t => T.has(t)); const ih = x.items.filter(i => i.t.length && i.t.every(t => T.has(t)));
+    const score = (sh ? 10 + x.t.length * 2 : 0) + ih.reduce((a, i) => a + 3 + i.t.length, 0) + (x.src === 'PL5B' ? 0.5 : 0);
+    if(score > 1 && (!best || score > best.score)) best = {sys:x, items:sh && !ih.length ? x.items : ih, score, whole:sh}; });
+  return best;
+};
+/* nhà thầu → các hạng mục PL5 có ghi tên nhà thầu đó */
+const mkTok = n => N(n).split(' ').filter(w => w.length >= 3 && !STOPW.test(w) && !/^(co|ltd|jsc|inc|corp|cty|tnhh|cp)$/.test(w));
+const makerHit = (maker, bidder) => { const b = N(bidder), m = N(maker); if(!b || !m) return false; if(b === m) return true;
+  const bt = mkTok(bidder), mt = mkTok(maker); if(!bt.length) return false; const need = bt.length >= 2 && bt[0].length < 6 ? bt.slice(0, 2) : bt.slice(0, 1);
+  return need.every(w => mt.includes(w)) && (need[0].length >= 4 || need.length >= 2 || mt[0] === need[0]); };
+A.pl5Maker = async (bidder, full) => { const sys = await A.pl5Index(); const out = []; sys.forEach(x => x.items.forEach(i => { if(i.makers.some(m => makerHit(m.name, bidder) || (full && makerHit(m.name, full)))) out.push({sys:x, item:i}); })); return out; };
+const pl5Tag = (hits, x) => { const inS = x ? hits.filter(h => h.sys === x) : []; if(inS.length) return {ok:true, short:'có trong PL5', text:`Có trong ${x.src}: ${[...new Set(inS.map(h => h.item.name))].join(', ')}`};
+  if(hits.length) return {ok:false, short:'ngoài mục này', text:`Không có ở mục này – PL5 ghi cho: ${[...new Set(hits.map(h => h.item.name))].slice(0, 3).join(', ')}`};
+  return {ok:false, short:'ngoài PL5', text:'Không có trong Phụ lục 5 – phải trình CĐT chấp thuận nhà thầu phụ mới (PCC 4.4)'}; };
+/* gói trên web ứng với mục PL5 */
+const pkgId5 = (x, items) => x ? {key:x.key, name:x.name, items:items && items.length ? items : x.items} : null;
+const pkgForSys = (x, items) => { if(!x) return null; const id = pkgId5(x, items), P = A.list('ntpflow');
+  return P.find(r => r.pl5Key === id.key) || P.find(r => N(r.name) === N(id.name)) || (id.key === x.key ? P.find(r => r.pl5Key && r.pl5Key.split('|').slice(0, 4).join('|') === x.key && !r.pl5Key.split('|')[4]) : null); };
+const sysCreate = (x, items, extra = {}) => { if(!x) return null; const id = pkgId5(x, items); return {name:id.name, pl5Key:id.key, pl5Ref:A.pl5Ref(x) + (id.key !== x.key ? ' – ' + id.items.map(i => i.name).join(', ') : ''), scope:'Theo Phụ lục 5: ' + id.items.map(i => i.name).slice(0, 12).join('; '), kind:'Thiết bị – vật tư', ...extra}; };
+/* gói theo PL5 cho một nhóm nhà thầu: ưu tiên tên (file, thư mục, hạng mục ghi trong phiếu), sau đó tên nhà sản xuất */
+async function resolve5(hint, bidders){
+  const f = hint ? await A.pl5Find(hint) : null;
+  const hits = []; for(const b of bidders) hits.push(await A.pl5Maker(b.name, b.full));
+  let sys = f && f.score >= 4 ? f.sys : null, items = f && f.score >= 4 && !f.whole ? f.items : null;
+  if(!sys){ const cnt = {}; hits.forEach(h => [...new Set(h.map(x => x.sys.key))].forEach(k => cnt[k] = (cnt[k] || 0) + 1)); const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    if(top && top[1] >= Math.max(1, Math.ceil(bidders.length / 2))){ sys = (await A.pl5Index()).find(x => x.key === top[0]); const ic = {}; hits.forEach(h => h.filter(x => x.sys === sys).forEach(x => ic[x.item.name] = (ic[x.item.name] || 0) + 1)); const it = sys.items.filter(i => (ic[i.name] || 0) >= Math.max(1, Math.ceil(bidders.length / 2))); items = it.length ? it : null; } }
+  if(sys && f && f.whole) items = null;
+  bidders.forEach((b, i) => { b.pl5 = pl5Tag(hits[i], sys); });
+  const id = sys ? pkgId5(sys, items) : null;
+  return {sys, items, id, ex:sys ? pkgForSys(sys, items) : null, why:sys ? `${bidders.filter(b => b.pl5.ok).length}/${bidders.length} nhà thầu có tên ở mục này${f && f.score >= 4 ? ' · khớp theo tên “' + S(hint).slice(0, 50) + '”' : ''}` : ''};
 }
-function greedy(cands){ // cands: [[item...]] → item per index
-  const out = cands.map(() => ''), left = new Set(cands.map((c, i) => i).filter(i => cands[i].length));
-  while(left.size){ const cnt = {}; left.forEach(i => cands[i].forEach(it => cnt[it] = (cnt[it] || 0) + 1)); const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; if(!best) break; left.forEach(i => { if(cands[i].includes(best[0])){ out[i] = best[0]; left.delete(i); } }); }
-  return out;
-}
+/* đối chiếu PL5 cho một gói đang có trên web (dùng ở Bảng đánh giá) */
+A.pl5Check = async r => {
+  const sys = await A.pl5Index(); const x = (r.pl5Key && sys.find(y => y.key === r.pl5Key)) || ((await A.pl5Find(r.name)) || {}).sys; if(!x) return null;
+  const tags = {}; for(const b of (r.bidders || [])) tags[b.name] = pl5Tag(await A.pl5Maker(b.name, b.note), x);
+  return {ref:A.pl5Ref(x), items:x.items.map(i => `${i.name} (${i.makers.length} NSX)`), tags};
+};
 const pkgOptions = sel => { const P = A.list('ntpflow').slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')); return P.map(r => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${esc(r.name)}</option>`).join(''); };
 const findPkg = name => { const n = N(name); if(!n) return null; return A.list('ntpflow').find(r => N(r.name) === n) || A.list('ntpflow').find(r => N(r.name).includes(n) || n.includes(N(r.name))); };
 /* ghi kết quả đánh giá vào gói: không ghi đè ô đã sửa tay trên web */
 async function applyEval(groups, src){
   let n = 0;
   for(const g of groups){
-    let r = g.pkgId ? A.byId('ntpflow', g.pkgId) : findPkg(g.pkgName);
-    if(!r){ const id = await A.save('ntpflow', null, {name:g.pkgName || 'Gói chưa đặt tên', kind:g.kind || 'Thiết bị – vật tư', stage:'0', bidders:[], note:'Tạo khi tải file ' + src}); r = {id, name:g.pkgName, bidders:[]}; }
+    let r = g.pkgId ? A.byId('ntpflow', g.pkgId) : (g.create ? null : findPkg(g.pkgName));
+    if(!r){ const data = {name:g.pkgName || 'Gói chưa đặt tên', kind:g.kind || 'Thiết bị – vật tư', stage:'0', bidders:[], note:'Tạo khi tải file ' + src, ...(g.create || {})}; const id = await A.save('ntpflow', null, clean(data)); r = {id, ...data}; }
+    else if(g.create && !r.pl5Key && (!g.pkgId || pkgForSys(g.sys) === r)) await A.patch('ntpflow', r.id, clean({pl5Key:g.create.pl5Key, pl5Ref:g.create.pl5Ref}));
     const E = {...(r.eval2 || {})}, V = {...(r.verdict || {})}, B = (r.bidders || []).slice();
     g.bidders.forEach(b => {
       const t1 = n => N(n).split(' ')[0];
       let bi = B.findIndex(x => N(x.name) === N(b.name) || (b.full && N(x.name) === N(b.full))); if(bi < 0) bi = B.findIndex(x => t1(x.name).length >= 3 && t1(x.name) === t1(b.name)); if(bi < 0){ B.push({name:b.name, hsnl:b.hsnl || 'Đã nộp'}); bi = B.length - 1; } else if(b.hsnl && (!B[bi].hsnl || B[bi].hsnl === 'Chưa nộp')) B[bi] = {...B[bi], hsnl:b.hsnl};
       if(b.full && !B[bi].note) B[bi] = {...B[bi], note:b.full};
+      if(b.pl5) B[bi] = {...B[bi], pl5:b.pl5.text, pl5ok:b.pl5.ok};
       const nm = B[bi].name;
       Object.entries(b.cells || {}).forEach(([k, cell]) => { const cur = (E[k] || {})[nm]; if(cur && cur.manual && !cur.fromFile) return; if(cell.coarse && cur && cur.st && !cur.coarse && !cur.weak) return; if(cell.weak && cur && cur.st && !cur.weak) return; E[k] = {...(E[k] || {}), [nm]:{...cell, fromFile:true, manual:true, src:cell.src || src}}; n++; });
       if(!(V[nm] && V[nm].manual && !V[nm].fromFile) && Object.keys(b.cells || {}).length){
@@ -302,8 +359,9 @@ async function applyEval(groups, src){
         const lab = L => [...new Set(L.map(([c]) => c.code || c.l.split(' ')[0]))].join(', ');
         V[nm] = bad.length ? {v:'Không đạt', note:'Không phù hợp: mục ' + lab(bad), fromFile:true} : open.length ? {v:'Cần làm rõ', note:'Thiếu / bổ sung: mục ' + lab(open), fromFile:true} : {v:'Đạt', note:'', fromFile:true}; }
       if(b.chosen) B[bi] = {...B[bi], chosen:true};
+      if(b.efiles && b.efiles.length){ const ef = {...(r.efiles || {})}; const cur = ef[nm] || []; ef[nm] = cur.concat(b.efiles.filter(f => !cur.some(c => c.name === f.name))); r.efiles = ef; }
     });
-    await A.patch('ntpflow', r.id, {eval2:E, verdict:V, bidders:B});
+    await A.patch('ntpflow', r.id, clean({eval2:E, verdict:V, bidders:B, efiles:r.efiles}));
     if(g === groups[0]) A.ls.set('ev.pkg', r.id);
   }
   return {n};
@@ -312,8 +370,9 @@ async function applyEval(groups, src){
 function groupUI(groups){
   return (box, st) => {
     st.groups = groups;
-    box.innerHTML = `<h3>Đưa vào gói nào?</h3><div class="tbox"><table class="stack"><thead><tr><th>Nhà thầu</th><th>Gói thầu trên web</th></tr></thead><tbody>${groups.map((g, i) => `<tr><td data-l="Nhà thầu"><b>${esc(g.bidders.map(b => b.name).join(', '))}</b><br><small class="mut">${g.bidders.reduce((s, b) => s + Object.keys(b.cells || {}).length, 0)} ô đánh giá</small></td>
-      <td data-l="Gói"><select class="f" data-g="${i}"><option value="">+ Tạo gói mới: ${esc(g.pkgName)}</option>${pkgOptions(g.pkgId)}</select></td></tr>`).join('')}</tbody></table></div>`;
+    const tag = b => b.pl5 ? ` <span class="p5t ${b.pl5.ok ? 'ok' : 'no'}" title="${esc(b.pl5.text)}">${b.pl5.ok ? '✓' : '✗'} ${esc(b.pl5.short)}</span>` : '';
+    box.innerHTML = `<h3>Đối chiếu Phụ lục 5 – đưa vào gói nào?</h3><div class="tbox"><table class="stack"><thead><tr><th>Nhà thầu</th><th>Gói thầu trên web</th></tr></thead><tbody>${groups.map((g, i) => `<tr><td data-l="Nhà thầu"><div class="p5b">${g.bidders.map(b => `<span><b>${esc(b.name)}</b>${tag(b)}</span>`).join('')}</div><small class="mut">${g.bidders.reduce((s, b) => s + Object.keys(b.cells || {}).length, 0)} ô đánh giá</small></td>
+      <td data-l="Gói">${g.sys ? `<div class="p5ref">Theo PL5: <b>${esc(A.pl5Ref(g.sys))}</b>${g.why ? `<small class="mut"> (${esc(g.why)})</small>` : ''}</div>` : `<div class="p5ref mut">Không tìm thấy mục tương ứng trong Phụ lục 5 – chọn gói</div>`}<select class="f" data-g="${i}"><option value="">+ Tạo gói mới: ${esc(g.pkgName)}</option>${pkgOptions(g.pkgId)}</select>${g.owner ? `<small class="mut">Người phụ trách (theo tên file): ${esc(g.owner)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     box.addEventListener('change', e => { const s = e.target.closest('[data-g]'); if(s) groups[+s.dataset.g].pkgId = s.value; });
   };
 }
@@ -328,14 +387,12 @@ A.profile({id:'evalmatrix', label:'Bảng đánh giá hồ sơ năng lực nhi�
     let n = 0;
     s.rows.slice(h + 1).forEach(r => { const code = S(r[0]), text = S(r[ci]); let ks = keysOf(code); if(!ks.length){ const k = critByText(text); if(k) ks = [k]; } if(!ks.length) return;
       bcols.forEach((j, bi) => { const v = S(r[j]); if(!v) return; const st = stOfText(v); ks.forEach(k => { bidders[bi].cells[k] = {st, note:v.slice(0, 220)}; n++; }); }); });
-    const items = await guessItems(bidders.map(b => b.full + ' ' + b.name));
-    const cnt = {}; items.forEach(L => L.forEach(it => cnt[it] = (cnt[it] || 0) + 1));
-    const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
     const title = S(s.rows[0] && s.rows[0][0]);
-    const pkgName = best && best[1] >= 2 ? best[0] : title.replace(/^bang danh gia/i, '').trim() || 'Gói thiết bị';
-    const ex = findPkg(pkgName);
-    const groups = [{pkgName, pkgId:ex ? ex.id : '', kind:/thiet bi/i.test(N(title)) ? 'Thiết bị – vật tư' : '', bidders}];
-    return {ui:groupUI(groups), parts:[{label:`Bảng đánh giá: ${bidders.length} nhà thầu`, n, note:` ô đánh giá – gói gợi ý: ${esc(pkgName)}`, route:'evn/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Bảng đánh giá ' + s.name)}]};
+    const R5 = await resolve5(/bang danh gia/i.test(N(title)) ? '' : title, bidders);
+    const pkgName = R5.id ? R5.id.name : title.replace(/^bang danh gia/i, '').trim() || 'Gói thiết bị';
+    const ex = R5.ex || (R5.sys ? null : findPkg(pkgName));
+    const groups = [{pkgName, pkgId:ex ? ex.id : '', sys:R5.sys, why:R5.why, create:sysCreate(R5.sys, R5.items), kind:'Thiết bị – vật tư', bidders}];
+    return {groups, ui:groupUI(groups), parts:[{label:`Bảng đánh giá: ${bidders.length} nhà thầu`, n, note:` ô đánh giá – theo Phụ lục 5: ${esc(pkgName)}`, route:'evn/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Bảng đánh giá ' + s.name)}]};
   }});
 
 /* ================= 5. SỔ HỒ SƠ NĂNG LỰC NTP THIẾT BỊ (phiếu từng nhà thầu, danh sách 5B, vòng phê duyệt) ================= */
@@ -372,14 +429,25 @@ A.profile({id:'hsnlbook', label:'Sổ hồ sơ năng lực nhà thầu phụ (ph
     const tk = n => N(n).split(' ').filter(w => w.length >= 3 && !STOPW.test(w))[0] || '';
     const sameCo = (man, b) => { const t = tk(b.name); const m = N(man).split(' '); return (t.length >= 4 || N(b.name) === N(man)) && (m.includes(t) || N(man) === N(b.name)); };
     const g5 = bidders.map(b => { const n2 = N(b.full); const hit = live.find(x => x.rows.some(r => sameCo(r.man, b) || (r.full && n2 && N(r.full) === n2))); return hit ? `${hit.item} (${hit.code})` : ''; });
-    const gs = await guessItems(bidders.map(b => (b.full || '') + ' ' + b.name));
-    const gr = greedy(gs);
-    const groupsMap = new Map();
-    const tok1 = n => N(n).split(' ')[0];
-    const inPkg = b => A.list('ntpflow').find(r => (r.bidders || []).some(x => tok1(x.name) === tok1(b.name) && tok1(b.name).length >= 3));
-    bidders.forEach((b, i) => { const ip = inPkg(b); const pk = (b.item ? b.item.split('/').pop().trim() : '') || g5[i] || (ip ? ip.name : '') || gr[i] || 'Chưa rõ hạng mục (sổ HSNL thiết bị)'; if(!groupsMap.has(pk)) groupsMap.set(pk, []); groupsMap.get(pk).push(b); });
-    live.forEach(x => { const pk = `${x.item} (${x.code})`; if(!groupsMap.has(pk)) return; const L = groupsMap.get(pk); x.rows.forEach(r => { if(/^(technology|co\b|ltd|company)/i.test(r.man)) return; if(!L.some(b => sameCo(r.man, b) || (r.full && N(b.full) === N(r.full)))) L.push({name:r.man, full:r.full, cells:{}, hsnl:r.got ? 'Đã nộp' : 'Chưa nộp'}); }); groupsMap.set(pk, L); });
-    const groups = [...groupsMap.entries()].map(([pkgName, B]) => { const ex = findPkg(pkgName.replace(/\s*\(HM\d+\)$/, '')) || findPkg(pkgName); return {pkgName, pkgId:ex ? ex.id : '', kind:'Thiết bị – vật tư', bidders:B}; });
+    /* mỗi nhà thầu: hạng mục ghi trong phiếu → mục PL5; không có thì theo danh sách 5B / tên nhà sản xuất trong PL5 */
+    const per = [], idx = await A.pl5Index(), hitsAll = [];
+    for(const b of bidders) hitsAll.push(await A.pl5Maker(b.name, b.full));
+    /* 1) hạng mục ghi trong phiếu / danh sách 5B */
+    for(let i = 0; i < bidders.length; i++){ const b = bidders[i]; const hint = b.item || (g5[i] ? g5[i].replace(/\s*\(HM\d+\)$/, '') : ''); const f = hint ? await A.pl5Find(hint) : null; per[i] = f && f.score >= 4 ? f.sys : null; }
+    /* 2) nhà thầu đã nằm trong một gói đã đối chiếu PL5 */
+    const t1 = n => N(n).split(' ')[0];
+    bidders.forEach((b, i) => { if(per[i]) return; const r = A.list('ntpflow').find(r => r.pl5Key && (r.bidders || []).some(x => (t1(x.name).length >= 3 && t1(x.name) === t1(b.name)) || makerHit(x.name, b.name))); if(r) per[i] = idx.find(x => x.key === r.pl5Key.split('|').slice(0, 4).join('|')) || null; });
+    /* 3) còn lại: chọn mục PL5 có tên nhiều nhà thầu nhất (ít nhất 2) */
+    let left = bidders.map((b, i) => i).filter(i => !per[i]);
+    while(left.length){ const cnt = new Map(); left.forEach(i => [...new Set(hitsAll[i].map(h => h.sys))].forEach(x => cnt.set(x, (cnt.get(x) || 0) + 1))); const best = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0]; if(!best || best[1] < 2) break; left.forEach(i => { if(hitsAll[i].some(h => h.sys === best[0])) per[i] = best[0]; }); left = left.filter(i => !per[i]); }
+    bidders.forEach((b, i) => { b.pl5 = pl5Tag(hitsAll[i], per[i]); });
+    const bySys = new Map();
+    bidders.forEach((b, i) => { const x = per[i]; const k = x ? x.key : '?'; if(!bySys.has(k)) bySys.set(k, {r:x ? {sys:x, items:null, id:pkgId5(x), ex:pkgForSys(x)} : {}, B:[]}); bySys.get(k).B.push(b); });
+    /* nhà thầu trong danh sách 5B (đã / chưa nộp hồ sơ) của cùng hạng mục */
+    for(const x of live){ const f = await A.pl5Find(x.item); if(!f) continue; const k = pkgId5(f.sys, f.whole ? null : f.items).key, kk = [...bySys.keys()].find(y => y === k || y === f.sys.key || y.startsWith(f.sys.key + '|')); if(!kk) continue; const L = bySys.get(kk).B;
+      x.rows.forEach(r => { if(/^(technology|co\b|ltd|company)/i.test(r.man)) return; if(!L.some(b => sameCo(r.man, b) || makerHit(r.man, b.name) || (r.full && N(b.full) === N(r.full)))) L.push({name:r.man, full:r.full, cells:{}, hsnl:r.got ? 'Đã nộp' : 'Chưa nộp', pl5:{ok:true, short:'có trong PL5', text:'Có trong danh sách 5B'}}); }); }
+    const groups = [...bySys.entries()].map(([k, {r, B}]) => k === '?' ? {pkgName:'Chưa rõ hạng mục (không thấy trong PL5)', pkgId:'', kind:'Thiết bị – vật tư', bidders:B}
+      : {pkgName:r.id.name, pkgId:r.ex ? r.ex.id : '', sys:r.sys, why:`${B.filter(b => b.pl5 && b.pl5.ok).length}/${B.length} nhà thầu có tên ở mục này`, create:sysCreate(r.sys, r.items), kind:'Thiết bị – vật tư', bidders:B});
     const nCells = bidders.reduce((s, b) => s + Object.keys(b.cells).length, 0);
     parts.push({label:`Phiếu đánh giá: ${bidders.length} nhà thầu, ${groups.length} gói`, n:nCells + live.reduce((s, x) => s + x.rows.length, 0), note:` ô đánh giá / nhà thầu trong danh sách 5B`, route:'evn/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Sổ HSNL thiết bị')});
     /* c) vòng trình CĐT (Round 1, 2, 3) */
@@ -391,7 +459,7 @@ A.profile({id:'hsnlbook', label:'Sổ hồ sơ năng lực nhà thầu phụ (ph
           rounds.push(clean({ntp, abbr, scope, round:k + 1, sentDate:sent, coverNo:cover, replyDate:iso(r[j + 2]), replyRef:S(r[j + 3]), statusCode:code.toUpperCase().replace('ACW', 'AWC'), result:resOf(code, '') || (iso(r[j + 2]) ? '' : 'Chờ CĐT phản hồi'), nextAction:noteC >= 0 ? S(r[noteC]) : '', src:'Excel sổ HSNL – ' + rs.name})); }); }); } }
     if(rounds.length) parts.push({label:'Hồ sơ năng lực trình CĐT (các vòng)', n:rounds.length, note:' – ngày trình, số thư, phản hồi RFC/AWC/APP', route:'evn/mua-sam/hsnl', apply:async () => {
       const ops = rounds.map(x => { const ex = findHsnl(x.abbr, x.scope, x.round); return {path:`hsnl/${ex ? ex.id : hsnlId(x.abbr, x.scope, x.round)}`, data:merge(ex, x)}; }); await A.batchWrite(ops); return {n:ops.length}; }});
-    return {parts, skipped, ui:groupUI(groups)};
+    return {parts, skipped, ui:groupUI(groups), groups};
   }});
 
 /* ================= 6. BÌA TRÌNH HỒ SƠ NTP (LILAMA → PC → EVNPMB2) ================= */
@@ -505,14 +573,31 @@ async function zipEvidence(b){
   Object.values(CODE).forEach(k => { if(!cells[k] && !['c1', 'c2', 'bcdg', 'ts', 'uq', 'phep'].includes(k)) cells[k] = {st:'miss', note:'Không có thư mục / tệp cho mục này', src:'', weak:true}; });
   return cells;
 }
+/* gói của bộ hồ sơ nén: đối chiếu tên thư mục gốc (VD “Crane - hoist”) và tên nhà thầu với Phụ lục 5 */
+async function zipGroups(D, rootRaw, rootName){
+  return groupFor(D.bidders.map(b => ({name:b.name, cells:{}, hsnl:'Đã nộp', _b:b, efiles:b.files.map(e => ({name:e.name, url:''}))})), rootRaw, rootName);
+}
+async function groupFor(B, rootRaw, rootName){
+  const r5 = await resolve5(rootRaw, B);
+  const t1 = n => N(n).split(' ')[0];
+  const byB = A.list('ntpflow').map(r => ({r, n:B.filter(b => (r.bidders || []).some(x => t1(x.name) === t1(b.name) || makerHit(x.name, b.name))).length})).filter(x => x.n >= 2).sort((a, b) => b.n - a.n).map(x => x.r)[0];
+  const ex = r5.ex || byB || null;
+  return [{pkgName:r5.id ? r5.id.name : rootName, pkgId:ex ? ex.id : '', sys:r5.sys, why:r5.why, create:sysCreate(r5.sys, r5.items), kind:'Thiết bị – vật tư', bidders:B}];
+}
+/* dùng khi web tự nạp dữ liệu: rà soát bộ hồ sơ, trả về nhóm đã chấm */
+A.dossierEval = async (data, name) => {
+  const D = dossier(data.entries); if(!D.bidders.length) return null;
+  const rootRaw = (D.root.split('/').pop() || name.replace(/\.zip$/i, '')).replace(/^\s*\d+[.\s_)-]+/, '').trim();
+  const groups = await zipGroups(D, rootRaw, rootRaw);
+  for(const g of groups) for(const b of g.bidders){ b.cells = await zipEvidence(b._b); delete b._b; }
+  return {rootRaw, groups};
+};
 A.openZip = async (file, data) => {
   const D = dossier(data.entries);
   if(D.bidders.length){
     const rootRaw = (D.root.split('/').pop() || file.name.replace(/\.zip$/i, '')).replace(/^\s*\d+[.\s_)-]+/, '').trim();
     const rootName = rootRaw.replace(/\s*[-–_]+\s*/g, ' – ').trim();
-    const t1 = n => N(n).split(' ')[0];
-    const ex = A.list('ntpflow').map(r => ({r, n:D.bidders.filter(b => (r.bidders || []).some(x => t1(x.name) === t1(b.name))).length})).filter(x => x.n >= 2).sort((a, b) => b.n - a.n).map(x => x.r)[0] || findPkg(rootRaw.split(/\s*[-–]\s*/)[0]);
-    const groups = [{pkgName:rootName, pkgId:ex ? ex.id : '', kind:'Thiết bị – vật tư', bidders:D.bidders.map(b => ({name:b.name, cells:{}, hsnl:'Đã nộp', _b:b}))}];
+    const groups = await zipGroups(D, rootRaw, rootName);
     const big = file.size > 60e6;
     const m = A.modal({title:`Bộ hồ sơ năng lực: ${file.name}`, wide:true, body:`<div class="imp"><div class="alert soon" style="background:var(--teal2);border-color:var(--teal)"><div>Web nhận ra <b>${D.bidders.length} bộ hồ sơ năng lực</b> sắp theo mục của phiếu đánh giá CĐT (3.1 … 10). Web sẽ đánh dấu mục nào có hồ sơ, mục nào thiếu, đọc hạn ISO và số năm BCTC.</div></div>
       <div class="tbox"><table class="stack"><thead><tr><th>Nhà thầu</th><th>Số tệp</th><th>Mục có hồ sơ</th></tr></thead><tbody>${D.bidders.map(b => `<tr><td data-l="Nhà thầu"><b>${esc(b.name)}</b></td><td data-l="Số tệp">${b.files.length}</td><td data-l="Mục có hồ sơ"><small>${Object.keys(b.codes).filter(c => keysOf(c).length).sort((a, b) => parseFloat(a) - parseFloat(b)).join(' · ')}</small></td></tr>`).join('')}</tbody></table></div>
@@ -533,7 +618,7 @@ A.openZip = async (file, data) => {
   }
   /* bộ hồ sơ khác: mở từng tệp, nhận ra bộ chọn thầu */
   const F = data.entries.filter(e => !e.dir && !/(^|\/)(~\$|\.ds_store|thumbs\.db)/i.test(e.path) && !/\.(zip|rar|7z)$/i.test(e.name));
-  const kinds = [['Thư mời chào giá', /thu moi chao gia|tmcg/], ['Báo giá các nhà thầu', /bao gia|chao gia/], ['Báo cáo kết quả lựa chọn nhà thầu', /ket qua lua chon|bao cao danh gia/], ['Thư mời đàm phán', /moi dam phan|moi thuong thao/], ['Biên bản thương thảo', /bien ban thuong thao|bb thuong thao/], ['Dự thảo hợp đồng', /du thao|^ct\b|hop dong|^hd\b/], ['Tờ trình', /to trinh|ttr/], ['Hợp đồng đã ký', /hop dong da ky|hd da ky/]];
+  const kinds = SET_KINDS;
   const got = kinds.filter(([, re]) => F.some(e => re.test(N(e.name)))).map(k => k[0]);
   const isSet = got.length >= 3;
   const name = (data.entries.find(e => e.dir) ? data.entries.find(e => e.dir).path.split('/')[0] : file.name.replace(/\.zip$/i, '')).trim();
@@ -545,13 +630,61 @@ A.openZip = async (file, data) => {
     row.querySelector('button').onclick = async () => { const f = new File([await e.blob()], e.name); m.close(); A.openImport(f); }; });
   const bs = $('[data-set]', m.el); if(bs) bs.onclick = async () => {
     bs.disabled = true; bs.textContent = 'Đang lưu…';
-    try{ const nm = $('[data-n]', m.el).value.trim() || name; const files = []; for(const e of F) files.push(new File([await e.blob()], e.name));
-      const up = await A.uploadFiles(files, 'Bộ soạn thảo/' + nm);
-      await A.save('draftsets', null, clean({kind:'Bộ hồ sơ gói', name:nm, docs:got, files:up.length ? up : files.map(f => ({name:f.name, url:''})), note:'Tạo từ file nén ' + file.name}));
-      await A.logUpload({name:file.name, table:'draftsets', label:'Bộ hồ sơ gói', rows:F.length});
-      m.close(); A.toast('Đã lưu bộ hồ sơ ' + nm, 3600); A.refresh(); A.go('ntp/soan-thao/bo-ho-so');
-    }catch(er){ bs.disabled = false; bs.textContent = 'Thử lại'; A.toast('Lỗi: ' + (er.message || er), 4500); }
+    try{ const nm = $('[data-n]', m.el).value.trim() || name; await saveSet(nm, F, got, file.name); m.close(); A.toast('Đã lưu bộ hồ sơ ' + nm, 3600); A.refresh(); A.go('ntp/soan-thao/bo-ho-so'); }
+    catch(er){ bs.disabled = false; bs.textContent = 'Thử lại'; A.toast('Lỗi: ' + (er.message || er), 4500); }
   };
+};
+
+const SET_KINDS = [['Thư mời chào giá', /thu moi chao gia|tmcg/], ['Báo giá các nhà thầu', /bao gia|chao gia/], ['Báo cáo kết quả lựa chọn nhà thầu', /ket qua lua chon|bao cao danh gia/], ['Thư mời đàm phán', /moi dam phan|moi thuong thao/], ['Biên bản thương thảo', /bien ban thuong thao|bb thuong thao/], ['Dự thảo hợp đồng', /du thao|^ct\b|hop dong|^hd\b/], ['Tờ trình', /to trinh|ttr/], ['Hợp đồng đã ký', /hop dong da ky|hd da ky/]];
+async function saveSet(nm, F, got, src){
+  const ex = A.list('draftsets').find(r => N(r.name) === N(nm));
+  const files = []; for(const e of F) files.push(new File([await e.blob()], e.name));
+  let up = []; try{ up = await A.uploadFiles(files, 'Bộ soạn thảo/' + nm); }catch(er){}
+  const data = merge(ex, {kind:'Bộ hồ sơ gói', name:nm, docs:[...new Set(((ex && ex.docs) || []).concat(got))], files:up.length ? up : files.map(f => ({name:f.name, url:''})), note:(ex && ex.note) || 'Tạo từ file nén ' + src});
+  await A.save('draftsets', ex ? ex.id : null, data);
+  await A.logUpload({name:src, table:'draftsets', label:'Bộ hồ sơ gói', rows:F.length});
+}
+
+/* ================= web tự nạp các file theo dõi do phòng gửi (data/autoload.bin, mã hóa) =================
+   Chạy một lần cho mỗi gói dữ liệu, trên máy người đầu tiên mở web; cùng cách ghép như khi tải file bằng tay. */
+let autoBusy = false;
+A.autoload = async () => {
+  if(autoBusy || !A.db || A.canWrite === false) return;
+  let meta; try{ meta = await A.json('autoload-meta.json'); }catch(e){ return; }
+  if(!meta || !meta.flag || (A.cfg || {}).autoload === meta.flag) return;
+  const cl = (A.cfg || {}).autoloadClaim; if(cl && cl.flag === meta.flag && Date.now() - Date.parse(cl.at) < 20 * 60e3) return;
+  autoBusy = true;
+  let pack; try{ pack = await A.json('autoload.json'); }catch(e){ autoBusy = false; return; }
+  if(!pack || pack.flag !== meta.flag){ autoBusy = false; return; }
+  const log = [], b64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+  try{
+    await A.setCfg({autoloadClaim:{flag:pack.flag, at:new Date().toISOString()}});
+    A.toast(`Đang cập nhật dữ liệu từ ${(pack.files || []).length} file theo dõi của phòng…`, 6000);
+    for(const it of pack.files || []){
+      const f = new File([b64(it.b64)], it.name);
+      try{
+        const data = await A.readFile(f);
+        if(data.kind === 'zip'){ const F = data.entries.filter(e => !e.dir && !/(^|\/)~/.test(e.path) && !/\.(zip|rar|7z)$/i.test(e.name)); const got = SET_KINDS.filter(([, re]) => F.some(e => re.test(N(e.name)))).map(k => k[0]);
+          const nm = it.set || (data.entries.find(e => e.dir) || {path:it.name}).path.split('/')[0].replace(/\.zip$/i, ''); await saveSet(nm, F, got, it.name); log.push(`${it.name}: bộ hồ sơ “${nm}” (${F.length} tệp)`); continue; }
+        const p = A.matchProfile(data); if(!p){ log.push(`${it.name}: không nhận ra`); continue; }
+        const R = await p.parse(data, f); const parts = R.parts.filter(x => x.n > 0);
+        let orig = null; try{ orig = await A.saveOriginal(f, 'Tải lên/' + p.label); }catch(er){}
+        if(R.commit) await R.commit(parts);
+        const st = {groups:R.groups}, done = [];
+        for(const x of parts){ const r = x.apply ? await x.apply(st, orig) : null; done.push(`${x.label}: ${r && r.n !== undefined ? r.n : x.n}`); }
+        await A.logUpload({name:it.name, url:orig ? orig.url : '', table:p.id, label:p.label + ' (web tự nạp)', rows:parts.reduce((a, x) => a + x.n, 0), note:done.join('; ')});
+        log.push(`${it.name}: ${done.join(' · ')}`);
+      }catch(e){ console.warn('autoload', it.name, e); log.push(`${it.name}: lỗi – ${e.message || e}`); }
+    }
+    for(const ev of pack.evals || []){
+      try{ const groups = await groupFor(ev.bidders.map(b => ({...b})), ev.rootRaw, ev.rootRaw); const r = await applyEval(groups, ev.src || ev.rootRaw);
+        await A.logUpload({name:ev.src || ev.rootRaw, table:'ntpflow', label:'Bộ hồ sơ năng lực (web tự nạp)', rows:r.n}); log.push(`${ev.src}: ${ev.bidders.length} bộ hồ sơ → gói “${groups[0].pkgName}”`); }
+      catch(e){ console.warn('autoload eval', e); log.push(`${ev.src}: lỗi – ${e.message || e}`); }
+    }
+    await A.setCfg({autoload:pack.flag, autoloadAt:new Date().toISOString(), autoloadLog:log});
+    A.toast('Đã cập nhật dữ liệu từ các file theo dõi của phòng (xem Tài liệu › Nhập dữ liệu › nhật ký tải lên).', 6500); A.refresh();
+  }catch(e){ console.warn('autoload', e); }
+  autoBusy = false;
 };
 
 /* ================= các bảng mới ================= */
@@ -562,6 +695,16 @@ A.def('hsttchk', {title:'Nhật ký kiểm tra hồ sơ thanh toán nhà thầu 
   sort:(a, b) => (a.ntp || '').localeCompare(b.ntp || '') || (a.batch || '').localeCompare(b.batch || '') || (+a.stt || 0) - (+b.stt || 0),
   alerts:r => /Bắt buộc/.test(r.level || '') && r.status !== 'Đã sửa' ? [{title:`Hồ sơ thanh toán ${r.ntp} ${r.batch || ''}: chưa sửa – ${(r.fix || r.content || '').slice(0, 70)}`, due:A.today(), view:'ntp/thanh-toan/kiem-tra', pages:['ntp']}] : []});
 
+/* bảng kiểm hồ sơ thanh toán EPC */
+A.CUSTOM.epcdocs = el => {
+  const paint = () => { const M = A.byId('epcdocs', 'matrix');
+    el.innerHTML = `<div class="vhead"><div><h2>Bảng kiểm hồ sơ thanh toán theo từng loại khoản</h2></div><span class="sp"></span><div class="btns"><button class="btn" data-up>⬆ Tải file</button></div></div>
+    ${M ? `<section class="panel"><div class="tbox" style="max-height:76vh"><table class="evm hsx"><thead><tr><th class="sk">Hồ sơ</th>${M.cols.map(c => `<th>${esc(c)}</th>`).join('')}<th>Ai lập / cấp – điều kiện</th></tr></thead><tbody>${(() => { let g = ''; return M.rows.map(r => { const h = r.grp && r.grp !== g ? `<tr class="eg"><td class="sk" colspan="${M.cols.length + 2}">${esc(r.grp)}</td></tr>` : ''; g = r.grp;
+      return h + `<tr><td class="sk"><b>${esc(r.no)}</b> ${esc(r.name)}</td>${r.cells.map(c => `<td class="${c ? 'on' : ''}">${esc(c)}</td>`).join('')}<td><small>${esc(r.who)}</small></td></tr>`; }).join(''); })()}</tbody></table></div>${(M.notes || []).length ? `<p class="note">${M.notes.map(esc).join('<br>')}</p>` : ''}</section>`
+      : `<section class="panel"><div class="empty">Chưa có bảng kiểm. Tải file “Theo dõi thanh toán HĐ EPC” (trang Hồ sơ thanh toán) – web tự điền.</div></section>`}`;
+    $('[data-up]', el).onclick = () => A.pickFile('.xlsx,.xls,.xlsm', f => A.openImport(f)); };
+  paint(); return A.onChange(() => { if(A.idle()) paint(); });
+};
 /* doanh thu theo hạng mục HĐ EPC */
 A.CUSTOM.epcrev = el => {
   el.innerHTML = `<div class="vhead"><div><h2>Doanh thu theo hạng mục hợp đồng EPC</h2></div><span class="sp"></span><div class="btns"><button class="btn" data-up>⬆ Tải file</button><button class="btn" data-xl>Tải Excel</button></div></div>
@@ -571,7 +714,7 @@ A.CUSTOM.epcrev = el => {
   const paint = () => {
     const L = A.list('epcrev').slice().sort((a, b) => (+a.ord || 0) - (+b.ord || 0));
     const T = k => sum(L, k), pct = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '—';
-    $('[data-k]', el).innerHTML = [[`${A.compact(T('cUsd'))} USD<br>${A.compact(T('cVnd'))} VND`, 'Giá trị hợp đồng (phần LILAMA)'], [`${A.compact(T('rUsd'))} USD<br>${A.compact(T('rVnd'))} VND`, `Doanh thu chưa VAT (${pct(T('rVnd'), T('cVnd'))} VND)`], [`${A.compact(T('pUsd'))} USD<br>${A.compact(T('pVnd'))} VND`, 'Đã đề nghị thanh toán'], [`${A.compact(T('tUsd'))} USD<br>${A.compact(T('tVnd'))} VND`, 'CĐT đã chuyển trả']].map(([v, l], i) => `<div class="kpi ${i === 3 ? 'teal' : ''}"><b>${v}</b><span>${l}</span></div>`).join('');
+    $('[data-k]', el).innerHTML = [[`${A.compact(T('cUsd'))} USD<br>${A.compact(T('cVnd'))} VND`, 'Giá trị hợp đồng (phần LILAMA)'], [`${A.compact(T('rUsd'))} USD<br>${A.compact(T('rVnd'))} VND`, `Doanh thu chưa VAT (${pct(T('rVnd'), T('cVnd'))} VND)`], [`${A.compact(T('pUsd'))} USD<br>${A.compact(T('pVnd'))} VND`, 'Đã đề nghị thanh toán'], [`${A.compact(T('tUsd'))} USD<br>${A.compact(T('tVnd'))} VND`, 'CĐT đã chuyển trả']].map(([v, l], i) => `<div class="kpi ${i === 3 ? 'teal' : ''}"><span class="v">${v}</span><span class="l">${l}</span></div>`).join('');
     let part = '';
     $('[data-t]', el).innerHTML = `<thead><tr><th>Mã</th><th>Hạng mục</th><th>Giá trị HĐ</th><th>Doanh thu (chưa VAT)</th><th>Đã đề nghị TT</th><th>CĐT đã chuyển trả</th><th>Còn lại</th><th>Ghi chú</th></tr></thead><tbody>${L.length ? L.map(r => { const h = r.part && r.part !== part ? `<tr class="eg"><td colspan="8"><b>${esc(r.part)}</b></td></tr>` : ''; part = r.part;
       return h + `<tr><td data-l="Mã"><b>${esc(r.code)}</b></td><td data-l="Hạng mục">${esc(r.name)}</td><td data-l="Giá trị HĐ" class="num">${m2(r.cUsd, r.cVnd)}</td><td data-l="Doanh thu" class="num">${m2(r.rUsd, r.rVnd)}</td><td data-l="Đã đề nghị" class="num">${m2(r.pUsd, r.pVnd)}</td><td data-l="Đã chuyển trả" class="num">${m2(r.tUsd, r.tVnd)}</td><td data-l="Còn lại" class="num">${m2(r.lUsd, r.lVnd)}</td><td data-l="Ghi chú"><small>${esc((r.note || '').slice(0, 160))}</small></td></tr>`; }).join('') + `<tr class="tot"><td data-l=""></td><td data-l=""><b>Tổng cộng</b></td><td data-l="Giá trị HĐ" class="num"><b>${m2(T('cUsd'), T('cVnd'))}</b></td><td data-l="Doanh thu" class="num"><b>${m2(T('rUsd'), T('rVnd'))}</b></td><td data-l="Đã đề nghị" class="num"><b>${m2(T('pUsd'), T('pVnd'))}</b></td><td data-l="Đã chuyển trả" class="num"><b>${m2(T('tUsd'), T('tVnd'))}</b></td><td data-l="Còn lại" class="num"><b>${m2(T('lUsd'), T('lVnd'))}</b></td><td data-l=""></td></tr>` : `<tr class="emptyrow"><td colspan="8" data-l=""><div class="empty">Chưa có số liệu. Tải file “Theo dõi thanh toán HĐ EPC” (trang TH DT theo HĐ) – web tự điền.</div></td></tr>`}</tbody>`;

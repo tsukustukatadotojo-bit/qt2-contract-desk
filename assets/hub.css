@@ -136,3 +136,15 @@ table.evm tr.eg td{background:var(--soft);font-weight:650;font-size:13px}
 .imp details{margin:8px 0}
 .imp details small{display:block;margin-top:6px;line-height:1.5;word-break:break-word}
 tr.tot td{border-top:2px solid var(--line)}
+/* đối chiếu Phụ lục 5 */
+.p5t{display:inline-block;font-size:11px;font-weight:600;padding:1px 6px;border-radius:8px;margin-left:4px;white-space:nowrap}
+.p5t.ok{background:var(--teal2);color:var(--teal)}
+.p5t.no{background:#fde8e8;color:#b42318}
+.p5b{display:flex;flex-wrap:wrap;gap:4px 10px;margin-bottom:4px}
+.p5ref{font-size:13px;margin:6px 0;line-height:1.5}
+.p5ref:empty{display:none}
+table.hsx td{text-align:center;font-size:12.5px;white-space:nowrap}
+table.hsx td.sk{text-align:left;white-space:normal;min-width:220px}
+table.hsx td.on{background:var(--teal2);color:var(--teal);font-weight:600}
+table.hsx td:last-child{text-align:left;white-space:normal;min-width:220px}
+table.book tr.bk td{background:var(--soft,#f3f6fb);border-top:2px solid var(--line)}

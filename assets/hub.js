@@ -33,6 +33,7 @@ const PAGES = {
     {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
       {k:'theo-doi', l:'Bảng theo dõi thanh toán EPC', custom:'epctrack'},
       {k:'doanh-thu', l:'Doanh thu theo hạng mục', custom:'epcrev'},
+      {k:'ho-so', l:'Bảng kiểm hồ sơ thanh toán', custom:'epcdocs'},
       {k:'hop-dong', l:'Mốc thanh toán & bảo lãnh trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Hợp đồng EPC – mốc thanh toán & bảo lãnh'}},
       {k:'pl7', l:'Điều kiện thanh toán Phụ lục 7', view:'phu-luc', ctx:{tab:'p7'}}]},
     {k:'hop-dong', l:'Hợp đồng EPC', subs:[
@@ -89,7 +90,8 @@ const PAGES = {
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'hop-dong', l:'Sổ hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Sổ hợp đồng nhà thầu phụ'}},
     {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
-      {k:'theo-doi', l:'Bảng theo dõi thanh toán', custom:'ntppay'},
+      {k:'so', l:'Sổ thanh toán theo hợp đồng', custom:'ntpbookv'},
+      {k:'theo-doi', l:'Quy trình & công nợ', custom:'ntppay'},
       {k:'kiem-tra', l:'Kiểm tra hồ sơ thanh toán', reg:'hsttchk'}]},
     {k:'dong-tien', l:'Kế hoạch dòng tiền', custom:'cashflow'},
     {k:'bao-lanh', l:'Bảo lãnh', custom:'ntpsec'},
