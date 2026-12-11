@@ -316,7 +316,7 @@ App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
 App.ctx = {};
 let cleanup = null, routeSeq = 0;
-App.V = '20261211c';
+App.V = '20261211d';
 App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
   const raw = decodeURIComponent((location.hash || '').slice(1)) || 'evn';
@@ -357,6 +357,7 @@ function header(){
   <span class="sp"></span>
   <form class="qs" role="search"><span aria-hidden="true">⌕</span><input id="gq" placeholder="Tra cứu: điều khoản, BLTU, 4.4, phạt chậm…" autocomplete="off"></form>
   <a class="ib qsm" href="#tra-cuu" title="Tra cứu" aria-label="Tra cứu">⌕</a>
+  <button class="ib" id="upl" title="Tải file lên – web tự cập nhật bảng" aria-label="Tải file lên">⬆</button>
   <button class="ib" id="bell" title="Cảnh báo" aria-label="Cảnh báo">🔔<span class="badge" id="bellN" hidden>0</span></button>
   <button class="ib" id="theme" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng / tối"></button>
   <button class="ib" id="gear" title="Cài đặt ngày gốc" aria-label="Cài đặt">⚙</button></div>
@@ -364,6 +365,7 @@ function header(){
   document.body.prepend(h);
   $('.qs', h).addEventListener('submit', e => { e.preventDefault(); App.pendingQuery = $('#gq').value.trim(); App.go('tra-cuu'); });
   $('#bell', h).onclick = openAlerts;
+  $('#upl', h).onclick = () => App.openUpload && App.openUpload();
   $('#gear', h).onclick = openSettings;
   const pb = $('#pbtn', h), pm = $('#pmenu', h);
   const shut = () => { pm.hidden = true; pb.setAttribute('aria-expanded', 'false'); };

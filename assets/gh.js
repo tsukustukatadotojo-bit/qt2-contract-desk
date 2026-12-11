@@ -104,7 +104,7 @@ function sheetDb(url){
     where: (f, op, v) => colRef(c, filters.concat([[f, op, v]])), orderBy(){ return this; }, limit(){ return this; },
     get: async () => { await ensure(); const d = colDocs(c).filter(x => filters.every(([f, op, v]) => op === '==' ? x.data()[f] === v : true)); return {docs:d, size:d.length, empty:!d.length, metadata:{fromCache:false}}; },
     onSnapshot(next, onErr){ const f = () => { const d = colDocs(c); next({docs:d, size:d.length, empty:!d.length, docChanges:() => [], metadata:{fromCache:false, hasPendingWrites:false}}); }; subs.add(f); ensure().then(f, e => onErr && onErr(e)); return () => subs.delete(f); }});
-  const db = {doc:docRef, collection:c => colRef(c), setMany:ops => write(ops.map(o => ({op:'set', path:o.path, data:o.data})))};
+  const db = {doc:docRef, collection:c => colRef(c), setMany:ops => write(ops.map(o => ({op:'set', path:o.path, data:o.data}))), batch:ops => write(ops.map(o => o.op === 'delete' ? {op:'delete', path:o.path} : {op:'set', path:o.path, data:o.data}))};
   const assets = {
     upload: async blob => { if(window.QT2_LIB && window.QT2_LIB.ok){ const r = await window.QT2_LIB.upload(blob, '', 'Kho tài liệu'); return {id:r.id, url:r.url, sizeBytes:blob.size, contentType:blob.type}; } if(blob.size > 15e6) throw err('invalid_argument', 'Tệp > 15 MB'); const b64 = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(blob); });
       const j = await post({action:'upload', name:blob.name || 'tai-lieu.txt', mime:blob.type || 'application/octet-stream', b64}); return {id:j.id, url:j.url, sizeBytes:blob.size, contentType:blob.type}; },

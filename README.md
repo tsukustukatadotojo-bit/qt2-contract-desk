@@ -19,3 +19,13 @@ Công cụ theo dõi hợp đồng EPC Quảng Trạch II cho phòng Kế hoạc
 Các trang cũ vẫn giữ nguyên và được đặt vào từng mục; đường dẫn cũ (#hsnl, #ke-hoach, #hop-dong, #thu-vien…) tự chuyển sang vị trí mới.
 Mã nguồn: `assets/hub.js` (thanh chọn trang, bảng theo dõi dùng chung, thông báo, báo cáo) và `assets/hub-sections.js` (nội dung từng mục).
 Dữ liệu các bảng mới lưu trong cùng Google Sheet (mỗi bảng một nhóm đường dẫn: ntpflow, imports, epcpay, meetings…), không cần sửa Apps Script.
+
+## Bảng chính và tự cập nhật từ file (12/2026)
+
+- **EVN · Tiến độ**: tải file P6 (.xer) hoặc Excel xuất từ P6 → bảng tiến độ theo hạng mục (WBS), kế hoạch gốc so với hiện tại, % hoàn thành, việc trễ, đường găng, đường cong chữ S; Kế hoạch 3 tuần tự lập từ tiến độ.
+- **EVN · Tiến độ thi công**: tải báo cáo ngày (Excel) của các nhà thầu → báo cáo ngày, lũy kế khối lượng, nhân lực & thiết bị.
+- **EVN · Theo dõi thanh toán**: bảng các đợt thanh toán EPC (đề nghị, duyệt, thu hồi tạm ứng, giữ lại, phần LILAMA, hạn 42 ngày).
+- **NTP · Theo dõi thanh toán**: các đợt của mọi hợp đồng nhà thầu phụ theo 5 bước + công nợ; nhận file Excel theo dõi thanh toán.
+- **EVN · Mua sắm · Bảng đánh giá hồ sơ năng lực**: tải hồ sơ của từng nhà thầu (PDF, Word, Excel) → web tự rà soát theo tiêu chí, tô xanh / vàng / đỏ.
+- Nút ⬆ trên thanh trên cùng: đưa file bất kỳ lên, web tự nhận ra loại file và đưa vào đúng bảng; file gốc lưu vào Thư viện (Trang web/Tải lên).
+- Mã nguồn: `assets/hub-import.js` (đọc file, nhận dạng cột, nhập dữ liệu) và `assets/hub-tables.js` (các bảng chính).

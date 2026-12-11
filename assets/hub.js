@@ -22,14 +22,26 @@ A.curOf = v => /USD/i.test(String(v || '')) && !/VND/i.test(String(v || '').spli
 const PAGES = {
   evn:{short:'EVN', label:'Chủ đầu tư', name:'Chủ đầu tư – EVN (Ban QLDA Điện 2)', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
+    {k:'tien-do', l:'Tiến độ', subs:[
+      {k:'tong-the', l:'Tiến độ tổng thể', custom:'sched'},
+      {k:'3-tuan', l:'Kế hoạch 3 tuần', custom:'lookahead'},
+      {k:'phien-ban', l:'Các lần cập nhật', custom:'schedlog'}]},
+    {k:'thi-cong', l:'Tiến độ thi công', subs:[
+      {k:'ngay', l:'Báo cáo ngày', custom:'dailyDay'},
+      {k:'luy-ke', l:'Lũy kế khối lượng', custom:'dailyCumView'},
+      {k:'nhan-luc', l:'Nhân lực & thiết bị', custom:'dailyRes'}]},
+    {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
+      {k:'theo-doi', l:'Bảng theo dõi thanh toán EPC', custom:'epctrack'},
+      {k:'hop-dong', l:'Mốc thanh toán & bảo lãnh trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Hợp đồng EPC – mốc thanh toán & bảo lãnh'}},
+      {k:'pl7', l:'Điều kiện thanh toán Phụ lục 7', view:'phu-luc', ctx:{tab:'p7'}}]},
     {k:'hop-dong', l:'Hợp đồng EPC', subs:[
       {k:'viec', l:'Việc & mốc hợp đồng', view:'ke-hoach', ctx:{tabs:['todo','obl','ms','pl4','p369']}},
-      {k:'tien-do', l:'Tiến độ tổng thể', custom:'schedule'},
       {k:'phu-luc', l:'Phụ lục 1–14', view:'phu-luc'},
       {k:'ma-tran', l:'Ma trận & bẫy hợp đồng', view:'ma-tran'},
       {k:'thuong-thao', l:'Thương thảo với CĐT', view:'thuong-thao'}]},
     {k:'mua-sam', l:'Mua sắm & nhà thầu phụ', subs:[
       {k:'quy-trinh', l:'Quy trình theo gói', reg:'ntpflow'},
+      {k:'danh-gia', l:'Bảng đánh giá hồ sơ năng lực', custom:'evalhsnl'},
       {k:'hsnl', l:'Hồ sơ năng lực trình CĐT', view:'hsnl'},
       {k:'yeu-cau', l:'Yêu cầu của CĐT', reg:'cdtreq'},
       {k:'pl5', l:'Danh sách NTP Phụ lục 5', view:'phu-luc', ctx:{tab:'p5'}}]},
@@ -49,10 +61,6 @@ const PAGES = {
     {k:'hop-cdt', l:'Họp & thư với CĐT', subs:[
       {k:'hop', l:'Cuộc họp & việc CĐT yêu cầu', reg:'meetings', fixed:{party:'EVN'}},
       {k:'thu', l:'Thư đến – đi', view:'so-theo-doi', ctx:{tabs:['letters'], party:r => !/power\s*china|\bPC\b/i.test([r.sender, r.receiver].join(' '))}}]},
-    {k:'thanh-toan', l:'Thanh toán EPC', subs:[
-      {k:'dot', l:'Các đợt thanh toán EPC', reg:'epcpay'},
-      {k:'hop-dong', l:'Mốc thanh toán trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Hợp đồng EPC – mốc thanh toán & bảo lãnh'}},
-      {k:'pl7', l:'Điều kiện thanh toán Phụ lục 7', view:'phu-luc', ctx:{tab:'p7'}}]},
     {k:'nhap-khau', l:'Hàng nhập khẩu', subs:[
       {k:'lo-hang', l:'Lô hàng & chứng từ', reg:'imports'},
       {k:'mien-thue', l:'Danh mục miễn thuế', reg:'dutyfree'},
@@ -78,7 +86,7 @@ const PAGES = {
   ntp:{short:'NTP', label:'Nhà thầu phụ', name:'Các nhà thầu phụ', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
     {k:'hop-dong', l:'Sổ hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Sổ hợp đồng nhà thầu phụ'}},
-    {k:'thanh-toan', l:'Thanh toán NTP', custom:'ntppay'},
+    {k:'thanh-toan', l:'Theo dõi thanh toán', custom:'ntppay'},
     {k:'dong-tien', l:'Kế hoạch dòng tiền', custom:'cashflow'},
     {k:'bao-lanh', l:'Bảo lãnh', custom:'ntpsec'},
     {k:'phat-sinh', l:'Phát sinh, khiếu nại, bảo hiểm', reg:'ntpclaims'},
@@ -96,7 +104,7 @@ const GLOB = {
 A.GLOB = GLOB;
 /* đường dẫn cũ → vị trí mới (giữ mọi liên kết, cảnh báo cũ còn chạy) */
 const LEG = {'ke-hoach':'evn/hop-dong/viec', 'mua-sam':'evn/kiem-soat/thiet-bi', 'hsnl':'evn/mua-sam/hsnl', 'hop-dong':'ntp/hop-dong',
-  'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia', 'thu-vien':'tai-lieu/thu-vien', 'evn/dong-tien':'ntp/dong-tien'};
+  'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia', 'thu-vien':'tai-lieu/thu-vien', 'evn/dong-tien':'ntp/dong-tien', 'evn/hop-dong/tien-do':'evn/tien-do', 'evn/thanh-toan/dot':'evn/thanh-toan/theo-doi'};
 A.normView = v => LEG[v] || v || '';
 A.pagesOf = a => {
   if(a.pages) return a.pages;
@@ -359,6 +367,7 @@ A.extAlerts = win => {
     }));
   });
   if(A.extAlerts2) A.extAlerts2(win).forEach(a => out.push(a));
+  (A.EXTRA_ALERTS || []).forEach(fn => { try{ fn(win).forEach(a => out.push(a)); }catch(e){ console.warn(e); } });
   return out;
 };
 

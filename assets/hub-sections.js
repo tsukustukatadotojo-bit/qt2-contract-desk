@@ -39,7 +39,7 @@ A.def('ntpflow', {title:'Quy trình mua sắm & lựa chọn nhà thầu phụ t
   extra:[{l:'Tiến trình', v:r => stageDots(r)}, {l:'Nhà thầu', v:r => { const B = r.bidders || []; const ch = B.filter(b => b.chosen).map(b => b.name); return B.length ? `${B.length} nhà thầu${ch.length ? `<br><small>Chọn: <b>${esc(ch.join(', '))}</b></small>` : ''}${B.some(b => hsnlFor(b.name).length) ? '<br><small class="mut">có hồ sơ năng lực trong sổ theo dõi</small>' : ''}` : '<span class="mut">—</span>'; }}],
   sort:(a, b) => (+a.stage || 0) - (+b.stage || 0) || (a.dHsnl || a.dSign || '9').localeCompare(b.dHsnl || b.dSign || '9'),
   top:L => `<section class="panel"><div class="funnel">${STAGES.map((s, i) => `<div><b>${L.filter(r => (+r.stage || 0) === i).length}</b><span>${i + 1}. ${esc(s)}</span></div>`).join('')}</div></section>`,
-  rowActions:[{l:'Đánh giá theo tiêu chí CĐT', fn:r => evalMatrix(r)}],
+  rowActions:[{l:'Đánh giá hồ sơ năng lực', fn:r => { A.nextCtx = {pkg:r.id}; A.ls.set('ev.pkg', r.id); A.go('evn/mua-sam/danh-gia'); }}],
   buttons:[{l:'Tạo gói từ hồ sơ năng lực đã có', fn:() => importFromHsnl()}],
   alerts:r => {
     const s = +r.stage || 0, out = [], rd = A.reviewDays();
@@ -161,9 +161,9 @@ A.def('meetings', {title:'Cuộc họp & việc phải làm sau họp', one:'cu�
 
 const EPC_DOCS = ['Đề nghị thanh toán', 'Bảng kê / bảng tính giá trị', 'Hóa đơn GTGT', 'Bảo lãnh tạm ứng (nếu là tạm ứng)', 'Bảo lãnh thực hiện hợp đồng', 'Biên bản nghiệm thu / xác nhận khối lượng', 'Giấy xác nhận giao hàng (biên bản nhận hàng có CĐT ký)', 'Bản sao hợp đồng bảo hiểm & giấy chứng nhận (đợt 1)', 'Giấy tờ khác theo Phụ lục 7'];
 const epcStep = r => r.dPaid ? {label:'Tiền đã về Tổng công ty', cls:'ok'} : r.dInvoice ? {label:'Đã đề nghị xuất hóa đơn', cls:'och'} : r.dComplete ? {label:'CĐT đã nhận đủ hồ sơ – chờ trả', cls:'och'} : r.dSubmit ? {label:'Đã nộp CĐT', cls:'och'} : {label:'Đang lập hồ sơ', cls:''};
-A.def('epcpay', {title:'Các đợt thanh toán EPC (đòi tiền CĐT)', one:'đợt thanh toán EPC', short:'Thanh toán EPC', route:'evn/thanh-toan/dot',
+A.def('epcpay', {title:'Các đợt thanh toán EPC (đòi tiền CĐT)', one:'đợt thanh toán EPC', short:'Thanh toán EPC', route:'evn/thanh-toan/theo-doi',
   intro:'Quy trình: lập hồ sơ → nộp CĐT → <b>CĐT nhận đủ hồ sơ hợp lệ</b> (bắt đầu tính 42 ngày – PCC 14.7) → đề nghị Tổng công ty xuất hóa đơn → tiền về tài khoản Tổng công ty → chia phần LILAMA / PC. Trả chậm: yêu cầu chi phí tài chính (GCC 14.8, không cần thông báo khiếu nại riêng).', chips:'kind',
-  fields:[F('no', 'Đợt', 'text', {req:true, ...L1}), F('kind', 'Loại khoản', 'sel', {opts:['Tạm ứng', 'Tạm ứng tuabin khí', 'Tạm thanh toán', 'Tiền giữ lại', 'Quyết toán', 'Khác'], ...L1}), F('usd', 'Giá trị đợt – USD', 'money', L1), F('vnd', 'Giá trị đợt – VND', 'money', L1), F('lUsd', 'Phần LILAMA – USD', 'money'), F('lVnd', 'Phần LILAMA – VND', 'money'),
+  fields:[F('no', 'Đợt', 'text', {req:true, ...L1}), F('kind', 'Loại khoản', 'sel', {opts:['Tạm ứng', 'Tạm ứng tuabin khí', 'Tạm thanh toán', 'Tiền giữ lại', 'Quyết toán', 'Khác'], ...L1}), F('usd', 'Giá trị đợt – USD', 'money', L1), F('vnd', 'Giá trị đợt – VND', 'money', L1), F('apUsd', 'Được duyệt – USD', 'money'), F('apVnd', 'Được duyệt – VND', 'money'), F('recUsd', 'Thu hồi tạm ứng – USD', 'money'), F('recVnd', 'Thu hồi tạm ứng – VND', 'money'), F('retUsd', 'Giữ lại – USD', 'money'), F('retVnd', 'Giữ lại – VND', 'money'), F('lUsd', 'Phần LILAMA – USD', 'money'), F('lVnd', 'Phần LILAMA – VND', 'money'),
     F('docs', 'Hồ sơ đã đủ', 'checklist', {opts:EPC_DOCS, list:true}),
     F('dPlan', 'Ngày dự kiến nộp', 'date', {sec:'Các bước'}), F('dSubmit', 'Ngày nộp CĐT', 'date'), F('dComplete', 'Ngày CĐT nhận đủ hồ sơ hợp lệ', 'date', L1), F('dInvoice', 'Ngày đề nghị TCT xuất hóa đơn', 'date'), F('dPaid', 'Ngày tiền về tài khoản TCT', 'date', L1), F('dL', 'Ngày LILAMA nhận phần mình', 'date'), F('dPC', 'Ngày PC nhận phần mình', 'date'),
     F('files', 'Tệp hồ sơ', 'file'), F('note', 'Ghi chú', 'area')],
@@ -173,7 +173,8 @@ A.def('epcpay', {title:'Các đợt thanh toán EPC (đòi tiền CĐT)', one:'�
     if(!r.dSubmit && r.dPlan) out.push({title:`Nộp hồ sơ thanh toán EPC đợt ${r.no}`, due:r.dPlan, ref:'PL7; PCC 14'});
     if(r.dSubmit && !r.dComplete) out.push({title:`Xác nhận ngày CĐT nhận đủ hồ sơ hợp lệ – đợt ${r.no}`, due:A.addDays(r.dSubmit, 7), ref:'PCC 14.7'});
     if(r.dComplete && !r.dPaid){ const d = A.addDays(r.dComplete, 42); out.push({title:d < A.today() ? `CĐT quá hạn thanh toán đợt ${r.no} – yêu cầu chi phí tài chính (GCC 14.8)` : `Hạn CĐT thanh toán đợt ${r.no} (42 ngày)`, due:d, ref:'PCC 14.7; GCC 14.8'}); }
-    return out; }});
+    return out; },
+  seed:[{id:'epc-tu10', no:'TU-10%', kind:'Tạm ứng', usd:63983587, vnd:578915825655, lUsd:1857896.27, lVnd:537589614870, note:'Tạm ứng huy động & thiết kế: 10% giá HĐ chưa thuế nhập khẩu và VAT (tạm tính) – PL7, PCC 14.2'}, {id:'epc-gt1', no:'TU-GT1', kind:'Tạm ứng tuabin khí', usd:42976000, note:'Đợt bổ sung 1 – PL7'}, {id:'epc-gt2', no:'TU-GT2', kind:'Tạm ứng tuabin khí', usd:42976000, dPlan:'2026-11-19', note:'Đợt bổ sung 2 – phải trả trong 12/2026 – PL7'}, {id:'epc-gt3', no:'TU-GT3', kind:'Tạm ứng tuabin khí', usd:25785000, dPlan:'2027-05-19', note:'Đợt bổ sung 3 – phải trả trong 06/2027 – PL7'}]});
 
 A.def('cashplan', {title:'Khoản thu – chi nhập tay', one:'khoản thu / chi', short:'Dòng tiền', route:'ntp/dong-tien',
   intro:'Các khoản không có trong đợt thanh toán EPC hay hợp đồng nhà thầu phụ (chi phí Ban, khoản Tổng công ty cấp…).',
@@ -436,5 +437,4 @@ const gear = () => { const g = document.getElementById('gear'); if(!g) return se
   g.addEventListener('click', () => setTimeout(() => { const form = document.querySelector('.modal .form'); if(!form || form.querySelector('[name=portDays]')) return;
     form.insertAdjacentHTML('beforeend', `<label class="fl"><span>Số ngày lô hàng được nằm cảng</span><input class="f" type="number" min="1" name="portDays" value="${esc(A.cfg.portDays || 5)}"><small>Quá số ngày này chưa thông quan thì báo trễ</small></label><label class="fl"><span>Số ngày tối đa hồ sơ thanh toán NTP nằm ở một bước</span><input class="f" type="number" min="1" name="stepDays" value="${esc(A.cfg.stepDays || 5)}"></label>`); }, 0)); };
 gear();
-A.boot();
 }
