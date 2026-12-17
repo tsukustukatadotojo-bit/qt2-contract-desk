@@ -22,7 +22,7 @@ const STAGES = ['Hồ sơ năng lực', 'Hồ sơ kỹ thuật', 'CĐT phê duy�
 A.STAGES = STAGES;
 const stageDots = r => { const s = +r.stage || 0; return `<div class="dots" title="${esc(STAGES[s])}">${STAGES.map((x, i) => `<i class="${i < s ? 'd' : i === s ? 'c' : ''}" title="${i + 1}. ${esc(x)}"></i>`).join('')}</div><small>${s + 1}. ${esc(STAGES[s])}</small>`; };
 const hsnlFor = name => { const n = (name || '').toLowerCase().trim(); if(n.length < 2) return []; return A.list('hsnl').filter(h => [h.ntp, h.abbr].some(x => x && (x.toLowerCase().includes(n) || n.includes(x.toLowerCase())))); };
-A.def('ntpflow', {title:'Quy trình mua sắm & lựa chọn nhà thầu phụ theo gói', one:'gói thầu', short:'Mua sắm & NTP', route:'evn/mua-sam/quy-trinh', pages:['evn','ntp'],
+A.def('ntpflow', {title:'Quy trình mua sắm & lựa chọn nhà thầu phụ theo gói', one:'gói thầu', short:'Mua sắm & NTP', route:'ntp/mua-sam/quy-trinh', pages:['evn','ntp'],
   intro:'Mỗi dòng là một gói. Các bước: ① Hồ sơ năng lực → ② Hồ sơ kỹ thuật → ③ CĐT phê duyệt danh sách → ④ Báo giá các nhà thầu được duyệt → ⑤ Chọn nhà thầu → ⑥ CĐT phê duyệt nhà thầu được chọn → ⑦ Thương thảo → ⑧ Ký hợp đồng → ⑨ Thi công. Lưu toàn bộ hồ sơ của mọi nhà thầu, kể cả bên không trúng.',
   formNote:'Ghi hạn theo kế hoạch của CĐT và hợp đồng (hồ sơ năng lực: tại họp khởi động hoặc chậm nhất 4 tháng trước khi bắt đầu phần việc – PCC 4.4). Ngày của từng bước ghi khi bước đó xong.',
   chips:'kind',
@@ -39,7 +39,7 @@ A.def('ntpflow', {title:'Quy trình mua sắm & lựa chọn nhà thầu phụ t
   extra:[{l:'Tiến trình', v:r => stageDots(r)}, {l:'Nhà thầu', v:r => { const B = r.bidders || []; const ch = B.filter(b => b.chosen).map(b => b.name); return B.length ? `${B.length} nhà thầu${ch.length ? `<br><small>Chọn: <b>${esc(ch.join(', '))}</b></small>` : ''}${B.some(b => hsnlFor(b.name).length) ? '<br><small class="mut">có hồ sơ năng lực trong sổ theo dõi</small>' : ''}` : '<span class="mut">—</span>'; }}],
   sort:(a, b) => (+a.stage || 0) - (+b.stage || 0) || (a.dHsnl || a.dSign || '9').localeCompare(b.dHsnl || b.dSign || '9'),
   top:L => `<section class="panel"><div class="funnel">${STAGES.map((s, i) => `<div><b>${L.filter(r => (+r.stage || 0) === i).length}</b><span>${i + 1}. ${esc(s)}</span></div>`).join('')}</div></section>`,
-  rowActions:[{l:'Đánh giá hồ sơ năng lực', fn:r => { A.nextCtx = {pkg:r.id}; A.ls.set('ev.pkg', r.id); A.go('evn/mua-sam/danh-gia'); }}],
+  rowActions:[{l:'Đánh giá hồ sơ năng lực', fn:r => { A.nextCtx = {pkg:r.id}; A.ls.set('ev.pkg', r.id); A.go('ntp/mua-sam/danh-gia'); }}],
   buttons:[{l:'Tạo gói từ hồ sơ năng lực đã có', fn:() => importFromHsnl()}],
   alerts:r => {
     const s = +r.stage || 0, out = [], rd = A.reviewDays();
@@ -87,7 +87,7 @@ async function importFromHsnl(){
   try{ if(A.db.setMany) await A.db.setMany(ops); else for(const o of ops) await A.db.doc(o.path).set(o.data); A.toast(`Đã tạo ${ops.length} gói`); A.refresh(); }catch(e){ A.toast('Không tạo được: ' + (e.message || e)); }
 }
 
-A.def('cdtreq', {title:'Yêu cầu của CĐT về mua sắm & nhà thầu phụ', one:'yêu cầu', short:'Yêu cầu CĐT', route:'evn/mua-sam/yeu-cau',
+A.def('cdtreq', {title:'Yêu cầu của CĐT về mua sắm & nhà thầu phụ', one:'yêu cầu', short:'Yêu cầu CĐT', route:'ntp/mua-sam/yeu-cau',
   intro:'Những yêu cầu bắt buộc khi mua sắm và thuê nhà thầu phụ, lấy từ hợp đồng, biên bản chốt và hồ sơ mời thầu. Thêm yêu cầu mới khi CĐT có thư hoặc biên bản họp.',
   chips:'src',
   fields:[F('req', 'Yêu cầu', 'area', {req:true, ...L1}), F('ref', 'Căn cứ', 'text', L1), F('src', 'Nguồn', 'sel', {opts:['Hợp đồng', 'Biên bản chốt', 'Hồ sơ mời thầu', 'Thư CĐT', 'Biên bản họp'], ...L1}), F('scope', 'Áp dụng cho', 'text', L1), F('when', 'Thời điểm / hạn', 'text', L1), F('due', 'Hạn cụ thể (nếu có)', 'date'), F('state', 'Tình trạng', 'sel', {opts:['Chưa thực hiện', 'Đang thực hiện', 'Đã đáp ứng', 'Không áp dụng'], cls:{'Đã đáp ứng':'ok', 'Đang thực hiện':'och'}, ...L1}), F('note', 'Ghi chú', 'area')],
@@ -297,61 +297,20 @@ A.def('pchand', {title:'Giao nhận giữa PC và LILAMA', one:'điểm giao nh�
   alerts:r => !r.actual && r.due ? [{title:`${r.dir || 'Giao nhận'}: ${r.item}`, due:r.due}] : []});
 A.def('jvsec', {title:'Bảo lãnh của liên danh (LILAMA và PC)', one:'bảo lãnh', short:'Bảo lãnh liên danh', route:'pc/bao-lanh/bao-lanh', chips:'member',
   intro:'Mỗi thành viên phát hành phần bảo lãnh theo tỷ lệ của mình. Bảo lãnh của PC hết hạn cũng là rủi ro cho LILAMA vì trách nhiệm liên đới (PCC 4.2, 4.24). Còn 28 ngày phải quyết định gia hạn; nộp bản gia hạn chậm nhất 14 ngày trước hết hạn (bảo hành: 21 ngày).',
-  fields:[F('member', 'Thành viên', 'sel', {opts:['LILAMA', 'PC'], cls:{PC:'och', LILAMA:'teal'}, ...L1}), F('type', 'Loại bảo lãnh', 'sel', {opts:['Bảo lãnh thực hiện hợp đồng', 'Bảo lãnh tạm ứng', 'Bảo lãnh tạm ứng bổ sung tuabin khí', 'Bảo lãnh bảo hành', 'Bảo lãnh tiền giữ lại', 'Khác'], ...L1}), F('no', 'Số bảo lãnh', 'text', L1), F('bank', 'Ngân hàng', 'text', L1), F('amount', 'Giá trị', 'money', L1), F('cur', 'Tiền tệ', 'sel', {opts:CUR, ...L1}), F('issue', 'Ngày phát hành', 'date'), F('expiry', 'Ngày hết hạn', 'date', L1), F('status', 'Tình trạng', 'sel', {opts:['Còn hiệu lực', 'Chưa phát hành', 'Đã gia hạn', 'Đã giải tỏa'], cls:{'Còn hiệu lực':'ok', 'Chưa phát hành':'och'}, ...L1}), F('files', 'Tệp', 'file'), F('note', 'Ghi chú', 'area')],
+  fields:[F('member', 'Thành viên', 'sel', {opts:['LILAMA', 'PC'], cls:{PC:'och', LILAMA:'teal'}, ...L1}), F('type', 'Loại bảo lãnh', 'sel', {opts:['Bảo lãnh thực hiện hợp đồng', 'Bảo lãnh tạm ứng', 'Bảo lãnh tạm ứng bổ sung tuabin khí', 'Bảo lãnh bảo hành', 'Bảo lãnh tiền giữ lại', 'Khác'], ...L1}), F('title', 'Đợt / tên đầy đủ', 'text', L1), F('no', 'Số bảo lãnh', 'text', L1), F('bank', 'Ngân hàng', 'text', L1), F('amount', 'Giá trị', 'money', L1), F('cur', 'Tiền tệ', 'sel', {opts:CUR, ...L1}), F('issue', 'Ngày phát hành', 'date'), F('expiry', 'Ngày hết hạn', 'date', L1), F('status', 'Tình trạng', 'sel', {opts:['Còn hiệu lực', 'Chưa phát hành', 'Chưa cập nhật', 'Đã gia hạn', 'Đã giải tỏa'], cls:{'Còn hiệu lực':'ok', 'Chưa phát hành':'och', 'Chưa cập nhật':'red'}, ...L1}), F('files', 'Tệp', 'file'), F('note', 'Ghi chú', 'area')],
   sort:(a, b) => (a.expiry || '9').localeCompare(b.expiry || '9'),
   alerts:r => { if(!r.expiry || r.status === 'Đã giải tỏa') return []; const lead = /bảo hành/i.test(r.type || '') ? 21 : 14; return [{title:`Quyết định gia hạn ${r.type} của ${r.member} (còn 28 ngày)`, due:A.addDays(r.expiry, -28), ref:'PCC 4.2 / PL7', pages:['pc', 'evn']}, {title:`Hạn nộp bản gia hạn ${r.type} của ${r.member} (trước hết hạn ${lead} ngày)`, due:A.addDays(r.expiry, -lead), ref:'PCC 4.2 / 4.24', pages:['pc', 'evn']}]; }});
 
 /* ============================== NTP ============================== */
-const ntpContracts = () => A.list('contracts').filter(c => A.contractSide(c) === 'ntp' && (c.no || c.name) && !/^tổng cộng/i.test(c.no || ''));
+/* thỏa thuận giao nhiệm vụ cho Ban dự án là việc nội bộ, không phải hợp đồng thầu phụ phải trả tiền */
+A.isInternal = c => /giao nhiệm vụ/i.test(c.kindDoc || '') || /^ban (quản lý )?dự án/i.test(String(c.party || '').trim());
+const ntpContracts = () => A.list('contracts').filter(c => A.contractSide(c) === 'ntp' && (c.no || c.name) && !/^tổng cộng/i.test(c.no || '') && !A.isInternal(c));
 const PSTEPS = [['submitDate', 'NTP nộp đủ hồ sơ'], ['sCheck', 'Phòng HĐ kiểm tra xong'], ['sSign', 'Lãnh đạo Ban ký'], ['sTct', 'Chuyển TCT / kế toán Ban'], ['paidDate', 'Đã trả tiền']];
 const NTP_PDOCS = ['Đề nghị thanh toán', 'Biên bản nghiệm thu khối lượng', 'Bảng tính giá trị', 'Hóa đơn GTGT', 'Bảo lãnh tạm ứng / thực hiện (nếu có)', 'Xác nhận hóa đơn (NTP ngoài LILAMA)'];
 const payStep = p => { if(p.status === 'Đã thanh toán' || p.paidDate) return 4; for(let i = 3; i >= 0; i--) if(p[PSTEPS[i][0]]) return i; return -1; };
 A.payStep = payStep;
 const paidOf = p => p.status === 'Đã thanh toán' || !!p.paidDate;
 A.ntpDebt = () => ntpContracts().map(c => { const P = c.payments || []; const val = A.contractValue(c.value); const paid = sum(P.filter(paidOf), p => A.moneyOf(p.amount)); const wait = sum(P.filter(p => !paidOf(p) && p.submitDate), p => A.moneyOf(p.amount)); return {c, val, paid, wait, left:val ? val - paid : 0, cur:A.curOf(c.value)}; });
-A.CUSTOM.ntppay = el => {
-  let f = A.ls.get('np.f', 'open');
-  el.innerHTML = `<div class="vhead"><div><h2>Thanh toán nhà thầu phụ</h2></div><span class="sp"></span><div class="btns"><button class="btn" data-xl>Tải Excel</button></div></div><div class="chips" data-f style="margin-bottom:10px"></div>
-    <section class="panel"><div class="tbox" style="max-height:62vh"><table class="stack" data-t></table></div></section>
-    <section class="panel" style="margin-top:12px"><header><h2>Bảng công nợ nhà thầu phụ</h2></header><div class="tbox"><table class="stack" data-d></table></div></section>`;
-  const rows = () => { const out = []; ntpContracts().forEach(c => (c.payments || []).forEach((p, i) => out.push({c, p, i, step:payStep(p), due:p.submitDate && !paidOf(p) ? A.addDays(p.submitDate, +(c.payDays || 42)) : null}))); return out; };
-  const paint = () => {
-    const R = rows(); const F = {open:R.filter(r => r.step >= 0 && r.step < 4), plan:R.filter(r => r.step < 0), paid:R.filter(r => r.step === 4), all:R};
-    $('[data-f]', el).innerHTML = [['open', 'Đang xử lý'], ['plan', 'Chưa nộp'], ['paid', 'Đã trả'], ['all', 'Tất cả']].map(x => `<button class="chip ${f === x[0] ? 'on' : ''}" data-c="${x[0]}">${x[1]} (${F[x[0]].length})</button>`).join('');
-    const t = A.today();
-    $('[data-t]', el).innerHTML = `<thead><tr><th>Hợp đồng</th><th>Đợt</th><th>Giá trị</th><th>Các bước</th><th>Đang ở bước</th><th>Hạn trả</th><th></th></tr></thead><tbody>${F[f].sort((a, b) => (a.due || a.p.plan || '9').localeCompare(b.due || b.p.plan || '9')).map(r => { const cur = r.step >= 0 ? r.p[PSTEPS[r.step][0]] : null; const days = cur && r.step < 4 ? A.diff(cur, t) : null;
-      return `<tr><td data-l="Hợp đồng"><b>${esc(r.c.no || r.c.name)}</b><br><small>${esc((r.c.party || '').slice(0, 60))}</small></td><td data-l="Đợt">${esc(r.p.name || '')}${r.p.plan && r.step < 0 ? `<br><small>Dự kiến nộp ${A.fmt(r.p.plan)}</small>` : ''}</td><td data-l="Giá trị" class="num">${esc(r.p.amount || '—')}</td>
-      <td data-l="Các bước"><div class="steps">${PSTEPS.map((s, j) => `<span class="${j <= r.step ? 'd' : ''}" title="${esc(s[1])}${r.p[s[0]] ? ': ' + A.fmt(r.p[s[0]]) : ''}">${j + 1}</span>`).join('')}</div></td>
-      <td data-l="Đang ở bước">${r.step >= 0 ? `${esc(PSTEPS[r.step][1])}<br><small>${A.fmt(cur)}${days !== null ? ` · <b class="${days > +(A.cfg.stepDays || 5) ? 'red' : ''}">${days} ngày</b>` : ''}</small>` : '<span class="mut">Chưa nộp</span>'}</td>
-      <td data-l="Hạn trả">${r.due ? `<b class="${r.due < t ? 'red' : A.diff(t, r.due) <= 7 ? 'och' : ''}">${A.fmt(r.due)}</b><br><small>${esc(A.rel(r.due))}</small>` : r.p.paidDate ? `<small>Đã trả ${A.fmt(r.p.paidDate)}</small>` : '<span class="mut">—</span>'}</td>
-      <td><button class="btn sm" data-u="${esc(r.c.id)}|${r.i}">Cập nhật</button></td></tr>`; }).join('') || '<tr class="emptyrow"><td data-l="" colspan="7"><div class="empty">Không có đợt nào.</div></td></tr>'}</tbody>`;
-    const D = A.ntpDebt();
-    $('[data-d]', el).innerHTML = `<thead><tr><th>Hợp đồng</th><th>Nhà thầu</th><th>Bên ký</th><th>Giá trị HĐ</th><th>Đã trả</th><th>Đang chờ trả</th><th>Còn lại</th></tr></thead><tbody>${D.map(x => `<tr><td data-l="Hợp đồng"><b>${esc(x.c.no || x.c.name)}</b></td><td data-l="Nhà thầu"><small>${esc((x.c.party || '').slice(0, 60))}</small></td><td data-l="Bên ký"><small>${esc(A.signerOf(x.c))}</small></td><td data-l="Giá trị HĐ" class="num">${x.val ? A.num(x.val) : '—'}</td><td data-l="Đã trả" class="num">${A.num(x.paid)}</td><td data-l="Đang chờ trả" class="num">${x.wait ? `<b>${A.num(x.wait)}</b>` : '0'}</td><td data-l="Còn lại" class="num">${x.val ? A.num(x.left) : '—'}</td></tr>`).join('')}
-      <tr class="sum"><td colspan="3"><b>Tổng (VND)</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.val))}</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.paid))}</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.wait))}</b></td><td class="num"><b>${A.num(sum(D.filter(x => x.cur === 'VND'), x => x.left))}</b></td></tr></tbody>`;
-    A.$$('[data-c]', el).forEach(b => b.onclick = () => { f = b.dataset.c; A.ls.set('np.f', f); paint(); });
-  };
-  el.addEventListener('click', e => { const u = e.target.closest('[data-u]'); if(u){ const [id, i] = u.dataset.u.split('|'); editPayStep(A.byId('contracts', id), +i); } });
-  $('[data-xl]', el).onclick = async () => { try{ await A.script(A.xlsxSrc()); }catch(e){ return; } const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Hợp đồng', 'Nhà thầu', 'Đợt', 'Giá trị'].concat(PSTEPS.map(s => s[1])).concat(['Hạn trả', 'Trạng thái'])].concat(rows().map(r => [r.c.no, r.c.party, r.p.name, r.p.amount].concat(PSTEPS.map(s => r.p[s[0]] ? A.fmt(r.p[s[0]]) : '')).concat([r.due ? A.fmt(r.due) : '', r.p.status || ''])))), 'Thanh toán NTP');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Hợp đồng', 'Nhà thầu', 'Bên ký', 'Giá trị HĐ', 'Đã trả', 'Đang chờ trả', 'Còn lại']].concat(A.ntpDebt().map(x => [x.c.no, x.c.party, A.signerOf(x.c), x.val, x.paid, x.wait, x.left]))), 'Công nợ NTP');
-    XLSX.writeFile(wb, `Thanh toan NTP ${A.today()}.xlsx`); };
-  paint();
-  return A.onChange(() => { if(A.idle()) paint(); });
-};
-function editPayStep(c, i){
-  const p = (c.payments || [])[i]; if(!p) return;
-  const m = A.modal({title:`Cập nhật đợt thanh toán – ${c.no || c.name}`, body:`<p><b>${esc(p.name || '')}</b> · ${esc(p.amount || '')}</p><div class="form">
-    ${PSTEPS.map(s => `<label class="fl"><span>${esc(s[1])}</span><input class="f" type="date" name="${s[0]}" value="${esc(p[s[0]] || '')}"></label>`).join('')}
-    <label class="fl w3"><span>Hồ sơ đã đủ</span><div class="cl">${NTP_PDOCS.map(o => `<label><input type="checkbox" value="${esc(o)}" ${(p.docsOk || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></label>
-    <label class="fl w3"><span>Ghi chú</span><textarea class="f" rows="2" name="stepNote">${esc(p.stepNote || '')}</textarea></label></div>`,
-    foot:`<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
-  $('[data-ok]', m.el).onclick = async () => {
-    const f = A.formData(m.el); const np = {...p}; PSTEPS.forEach(s => { np[s[0]] = f[s[0]] || ''; }); np.stepNote = f.stepNote; np.docsOk = A.$$('.cl input:checked', m.el).map(x => x.value);
-    np.status = np.paidDate ? 'Đã thanh toán' : np.submitDate ? 'Đã nộp hồ sơ' : (p.status === 'Đã thanh toán' ? 'Chưa nộp' : p.status || 'Chưa nộp');
-    const P = (c.payments || []).slice(); P[i] = np;
-    try{ await A.patch('contracts', c.id, {payments:P}); m.close(); A.toast('Đã cập nhật'); A.refresh(); }catch(e){}
-  };
-}
 A.CUSTOM.ntpsec = el => {
   el.innerHTML = `<div class="vhead"><div><h2>Bảo lãnh của nhà thầu phụ</h2></div></div>
     <section class="panel"><div class="tbox" style="max-height:70vh"><table class="stack" data-t></table></div></section>`;

@@ -73,3 +73,8 @@ Tiêu chí đánh giá hồ sơ năng lực theo mẫu CĐT (Attachment III.10 �
 ## Bảng theo dõi HSTT nhà thầu phụ (17/12/2026)
 - NTP → Theo dõi thanh toán → **Bảng theo dõi HSTT (như Excel)**: bố cục y hệt file `theo_doi_HSTT_NTP.xlsx` (11 sheet), sửa trực tiếp trong ô, công thức tự tính như Excel (VAT, đề nghị TT, hạn TT theo ngày lịch / ngày làm việc / lùi ngày nghỉ, tình trạng), lịch sử chỉnh sửa từng ô, hoàn tác, xuất Excel.
 - **Nạp HSTT (bản scan)**: đọc PDF/ảnh ngay trong trình duyệt (OCR Tesseract tại máy), lấy số liệu, đối chiếu tỷ lệ HĐ, bằng chữ, tài khoản, MST, lũy kế; bản scan không được tải lên hay lưu ở đâu.
+
+## Bảng theo dõi HSTT nhà thầu phụ (17/12/2026)
+- NTP → Theo dõi thanh toán → **Bảng theo dõi HSTT**: bố cục như file `theo_doi_HSTT_NTP.xlsx` (Thông tin chung, Danh sách NTP, Điều kiện TT từng NTP, LLM-NTP (VND)), sửa trực tiếp trong ô, công thức tự tính như Excel, lịch sử chỉnh sửa từng ô, hoàn tác, xuất Excel. Đã bỏ sheet LLM-NTP (USD), BLTHHĐ, BLTU, Hạn hiệu lực BL; dòng thấp, màu theo nhóm cột.
+- **Nạp HSTT (bản scan)**: đọc PDF/ảnh ngay trong trình duyệt (OCR tại máy), lấy số liệu, đối chiếu; bản scan không được tải lên hay lưu ở đâu.
+- Một nguồn dữ liệu: thanh toán từng HĐ thầu phụ lấy từ bảng HSTT; thanh toán HĐ EPC lấy từ Bảng theo dõi thanh toán EPC; bảo lãnh HĐ EPC lấy từ “Bảo lãnh LILAMA nộp CĐT”. Mua sắm & lựa chọn NTP chuyển sang trang NTP. Cột trống ở mọi dòng tự ẩn.

@@ -41,12 +41,6 @@ const PAGES = {
       {k:'phu-luc', l:'Phụ lục 1–14', view:'phu-luc'},
       {k:'ma-tran', l:'Ma trận & bẫy hợp đồng', view:'ma-tran'},
       {k:'thuong-thao', l:'Thương thảo với CĐT', view:'thuong-thao'}]},
-    {k:'mua-sam', l:'Mua sắm & nhà thầu phụ', subs:[
-      {k:'quy-trinh', l:'Quy trình theo gói', reg:'ntpflow'},
-      {k:'danh-gia', l:'Bảng đánh giá hồ sơ năng lực', custom:'evalhsnl'},
-      {k:'hsnl', l:'Hồ sơ năng lực trình CĐT', view:'hsnl'},
-      {k:'yeu-cau', l:'Yêu cầu của CĐT', reg:'cdtreq'},
-      {k:'pl5', l:'Danh sách NTP Phụ lục 5', view:'phu-luc', ctx:{tab:'p5'}}]},
     {k:'kiem-soat', l:'Kiểm soát kế hoạch', subs:[
       {k:'thiet-bi', l:'Việc phải trình theo gói thiết bị', view:'mua-sam'},
       {k:'pl4', l:'Hồ sơ trình Phụ lục 4', view:'ke-hoach', ctx:{tabs:['pl4']}},
@@ -54,7 +48,6 @@ const PAGES = {
       {k:'bao-cao', l:'Báo cáo ngày / 3 tuần / tháng', reg:'progrep'}]},
     {k:'bao-lanh', l:'Bảo lãnh & bảo hiểm', subs:[
       {k:'lilama', l:'Bảo lãnh LILAMA nộp CĐT', reg:'jvsec'},
-      {k:'bao-lanh', l:'Bảo lãnh trong HĐ EPC', view:'hop-dong', ctx:{filter:'epc', title:'Bảo lãnh & mốc thanh toán – Hợp đồng EPC'}},
       {k:'bao-hiem', l:'Bảo hiểm', reg:'insur'},
       {k:'pl6', l:'Yêu cầu bảo hiểm Phụ lục 6', view:'phu-luc', ctx:{tab:'p6'}}]},
     {k:'khieu-nai', l:'Phát sinh, khiếu nại, EOT', subs:[
@@ -88,11 +81,17 @@ const PAGES = {
       {k:'thu', l:'Thư đến – đi với PC', view:'so-theo-doi', ctx:{tabs:['letters'], party:r => /power\s*china|\bPC\b/i.test([r.sender, r.receiver].join(' '))}}]}]},
   ntp:{short:'NTP', label:'Nhà thầu phụ', name:'Các nhà thầu phụ', secs:[
     {k:'thong-bao', l:'Thông báo & báo cáo', custom:'notices'},
+    {k:'mua-sam', l:'Mua sắm & lựa chọn NTP', subs:[
+      {k:'quy-trinh', l:'Quy trình theo gói', reg:'ntpflow'},
+      {k:'danh-gia', l:'Bảng đánh giá hồ sơ năng lực', custom:'evalhsnl'},
+      {k:'hsnl', l:'Hồ sơ năng lực trình CĐT', view:'hsnl'},
+      {k:'yeu-cau', l:'Yêu cầu của CĐT', reg:'cdtreq'},
+      {k:'pl5', l:'Danh sách NTP Phụ lục 5', view:'phu-luc', ctx:{tab:'p5'}}]},
     {k:'hop-dong', l:'Sổ hợp đồng', subs:[
       {k:'danh-sach', l:'Danh sách hợp đồng NTP', custom:'ntplist'},
       {k:'chi-tiet', l:'Chi tiết từng hợp đồng', view:'hop-dong', ctx:{filter:'ntp', title:'Chi tiết hợp đồng nhà thầu phụ'}}]},
     {k:'thanh-toan', l:'Theo dõi thanh toán', subs:[
-      {k:'so', l:'Sổ thanh toán theo hợp đồng', custom:'ntpbookv'},
+      {k:'hstt', l:'Bảng theo dõi HSTT', view:'hstt'},
       {k:'theo-doi', l:'Quy trình & công nợ', custom:'ntppay'},
       {k:'kiem-tra', l:'Kiểm tra hồ sơ thanh toán', reg:'hsttchk'}]},
     {k:'dong-tien', l:'Kế hoạch dòng tiền', custom:'cashflow'},
@@ -111,7 +110,8 @@ const GLOB = {
   'tai-lieu':{l:'Tài liệu', ic:'▤', subs:[{k:'thu-vien', l:'Thư viện hồ sơ gốc', view:'thu-vien'}, {k:'nhap', l:'Nhập dữ liệu từ tài liệu', view:'tai-lieu'}]}};
 A.GLOB = GLOB;
 /* đường dẫn cũ → vị trí mới (giữ mọi liên kết, cảnh báo cũ còn chạy) */
-const LEG = {'ke-hoach':'evn/hop-dong/viec', 'mua-sam':'evn/kiem-soat/thiet-bi', 'hsnl':'evn/mua-sam/hsnl', 'hop-dong':'ntp/hop-dong',
+const LEG = {'ke-hoach':'evn/hop-dong/viec', 'mua-sam':'evn/kiem-soat/thiet-bi', 'hsnl':'ntp/mua-sam/hsnl', 'hstt':'ntp/thanh-toan/hstt', 'ntp/thanh-toan/so':'ntp/thanh-toan/hstt',
+  'evn/mua-sam':'ntp/mua-sam', 'evn/bao-lanh/bao-lanh':'evn/bao-lanh/lilama', 'evn/mua-sam/quy-trinh':'ntp/mua-sam/quy-trinh', 'evn/mua-sam/danh-gia':'ntp/mua-sam/danh-gia', 'evn/mua-sam/hsnl':'ntp/mua-sam/hsnl', 'evn/mua-sam/yeu-cau':'ntp/mua-sam/yeu-cau', 'evn/mua-sam/pl5':'ntp/mua-sam/pl5', 'hop-dong':'ntp/hop-dong',
   'phu-luc':'evn/hop-dong/phu-luc', 'ma-tran':'evn/hop-dong/ma-tran', 'thuong-thao':'evn/hop-dong/thuong-thao', 'so-theo-doi':'ntp/soan-thao/chao-gia', 'thu-vien':'tai-lieu/thu-vien', 'evn/dong-tien':'ntp/dong-tien', 'evn/hop-dong/tien-do':'evn/tien-do', 'evn/thanh-toan/dot':'evn/thanh-toan/theo-doi'};
 A.normView = v => LEG[v] || v || '';
 A.pagesOf = a => {

@@ -78,7 +78,8 @@ async function logOnly(entry){
 A.hsttLog = logOnly;
 
 /* ---------------- sheet models ---------------- */
-const colW = (sheet, k, def) => { const o = A.ls.get('hstt.w.' + sheet, {}); return o[k] || Math.round((def || 9) * 7.2 + 6); };
+const NARROW = {vnd:{D:36, Y:18, B:14, C:20}};
+const colW = (sheet, k, def) => { const o = A.ls.get('hstt.w2.' + sheet, {}); const w = (NARROW[sheet] || {})[k] || def || 9; return o[k] || Math.round(Math.min(w, 60) * 6.2 + 4); };
 function payModel(sheet){
   const M = META.sheets.find(s => s.id === sheet);
   const usd = sheet === 'usd', K = usd ? KU : KV;
@@ -256,11 +257,15 @@ function groupChecks(g, row){
   return {text:out.join(' · '), tip:out.join('\n'), bad:out.some(x => /⚠/.test(x))};
 }
 
+/* ---------------- colours: column bands like the workbook's groups, one hue per contract ---------------- */
+const BAND = {A:'id', B:'id', C:'id', D:'id', E:'id', F:'adv', G:'val', H:'val', I:'val', J:'ded', K:'ded', L:'ded', M:'ded', N:'pay', O:'date', P:'date', Q:'date', R:'date', S:'inv', T:'inv', U:'inv', V:'inv', W:'st', X:'st', Y:'note', Z:'add', AA:'add', AB:'add'};
+const HUES = ['#4f7cff', '#13a38b', '#e0782f', '#9b5de5', '#e04f7a', '#2fa4d9', '#7aa31a', '#d4a106', '#5c6ac4', '#c2452d', '#119da4', '#8f5f3a'];
+const hueOf = g => HUES[((g.A || g.ord / 10 || 1) - 1) % HUES.length];
 /* ---------------- render ---------------- */
 let model = null, sel = {r:1, c:2}, anchor = null, editor = null, wrapEl = null, rootEl = null;
 function render(box){
   if(!META) return;
-  const sheets = META.sheets;
+  const sheets = META.sheets.filter(s => !s.hidden);
   const isHist = S.sheet === 'log';
   if(!isHist) model = (META.sheets.find(s => s.id === S.sheet) || {}).kind === 'pay' ? payModel(S.sheet) : gridModel(S.sheet);
   const kp = kpis();
@@ -294,8 +299,10 @@ function kpis(){
 function table(m){
   let left = 46; const fz = [];
   m.cols.forEach((c, i) => { if(i < m.frozen){ fz[i] = left; left += c.w; } });
-  const th = (c, i) => `<th class="xcl ${i < m.frozen ? 'fz' : ''} ${c.added ? 'added' : ''}" data-ci="${i}" style="${i < m.frozen ? `left:${fz[i]}px` : ''}">${c.k}<i class="rz" data-rz="${c.k}"></i></th>`;
-  let h = `<table class="xl" id="xt"><colgroup><col style="width:46px">${m.cols.map(c => `<col style="width:${c.w}px">`).join('')}</colgroup><thead><tr class="letters"><th class="rn corner" data-all="1"></th>${m.cols.map(th).join('')}</tr>`;
+  const band = k => m.kind === 'pay' && BAND[k] ? 'bd-' + BAND[k] : '';
+  const th = (c, i) => `<th class="xcl ${band(c.k)} ${i < m.frozen ? 'fz' : ''} ${c.added ? 'added' : ''}" data-ci="${i}" style="${i < m.frozen ? `left:${fz[i]}px` : ''}">${c.k}<i class="rz" data-rz="${c.k}"></i></th>`;
+  const tw = 46 + m.cols.reduce((s, c) => s + c.w, 0);
+  let h = `<table class="xl" id="xt" style="width:${tw}px"><colgroup><col style="width:46px">${m.cols.map(c => `<col style="width:${c.w}px">`).join('')}</colgroup><thead><tr class="letters"><th class="rn corner" data-all="1"></th>${m.cols.map(th).join('')}</tr>`;
   // header rows from the workbook (merges inside the visible columns)
   const idx = new Map(m.cols.map((c, i) => [c.k, i]));
   const cover = new Set();
@@ -306,7 +313,7 @@ function table(m){
       const cell = hr.find(x => x.c === c.k) || {v:''};
       let rs = 1, cs = 1; if(cell.m){ rs = cell.m[0]; cs = cell.m[1]; let k = 0; for(let j = ci; j < m.cols.length && k < cell.m[1]; j++) k++; cs = Math.min(cs, m.cols.length - ci); for(let a = 0; a < rs; a++) for(let b = 0; b < cs; b++) if(a || b) cover.add((ri + a) + ':' + (ci + b)); }
       const st = cell.s || {};
-      h += `<th class="${ci < m.frozen ? 'fz' : ''} ${cell.added ? 'added' : ''}" ${rs > 1 ? `rowspan="${rs}"` : ''} ${cs > 1 ? `colspan="${cs}"` : ''} style="${ci < m.frozen ? `left:${fz[ci]}px;` : ''}${st.bg ? `background:color-mix(in srgb,${st.bg} var(--cellmix),var(--xhead))` : ''}">${esc(cell.v)}</th>`;
+      h += `<th class="${band(c.k)} ${ci < m.frozen ? 'fz' : ''} ${cell.added ? 'added' : ''}" ${rs > 1 ? `rowspan="${rs}"` : ''} ${cs > 1 ? `colspan="${cs}"` : ''} style="${ci < m.frozen ? `left:${fz[ci]}px;` : ''}${st.bg ? `background:color-mix(in srgb,${st.bg} var(--cellmix),var(--xhead))` : ''}">${esc(cell.v)}</th>`;
     });
     h += '</tr>';
   });
@@ -316,14 +323,16 @@ function table(m){
   const gcover = new Set();
   m.rows.forEach((row, ri) => {
     const cls = row.t === 'grid' ? '' : 'r-' + row.t + (row.t === 'row' ? ' k-' + (row.r.kind || 'dot') + (row.c.st ? ' s-' + row.c.st : '') : '');
-    h += `<tr class="${cls}" data-ri="${ri}"><th class="rn" data-row="${ri}">${row.t === 'grid' ? row.n : hrows + 1 + ri}</th>`;
+    const hue = row.g ? hueOf(row.g) : '';
+    h += `<tr class="${cls}" data-ri="${ri}" ${hue ? `style="--gh:${hue}"` : ''}><th class="rn" data-row="${ri}">${row.t === 'grid' ? row.n : hrows + 1 + ri}</th>`;
     m.cols.forEach((c, ci) => {
       if(gcover.has(ri + ':' + ci)) return;
       if(row.t === 'gap'){ h += `<td class="gapc ${ci < m.frozen ? 'fz' : ''}" style="${ci < m.frozen ? `left:${fz[ci]}px` : ''}" data-r="${ri}" data-c="${ci}"></td>`; return; }
       const x = cell(m, row, c.k, ctx);
       let span = '';
       if(m.kind === 'grid'){ const mg = row.r.m || ((STY.__m[row.r.sid] || {})[c.k]); if(mg && (mg[0] > 1 || mg[1] > 1)){ const rs = Math.min(mg[0], m.rows.length - ri), cs = Math.min(mg[1], m.cols.length - ci); span = `${rs > 1 ? `rowspan="${rs}"` : ''} ${cs > 1 ? `colspan="${cs}"` : ''}`; for(let a = 0; a < rs; a++) for(let b = 0; b < cs; b++) if(a || b) gcover.add((ri + a) + ':' + (ci + b)); } }
-      h += `<td class="${x.cls || ''} ${ci < m.frozen ? 'fz' : ''} ${x.edit ? '' : 'ro'}" ${span} data-r="${ri}" data-c="${ci}" style="${ci < m.frozen ? `left:${fz[ci]}px;` : ''}${x.style || ''}" ${x.tip ? `title="${esc(x.tip)}"` : ''}><div class="cv">${x.html || esc(x.d ?? '')}</div></td>`;
+      const tip = x.tip || (typeof x.d === 'string' && x.d.length > 14 ? x.d : '');
+      h += `<td class="${x.cls || ''} ${band(c.k)} ${ci < m.frozen ? 'fz' : ''} ${x.edit ? '' : 'ro'}" ${span} data-r="${ri}" data-c="${ci}" style="${ci < m.frozen ? `left:${fz[ci]}px;` : ''}${x.style || ''}" ${tip ? `title="${esc(tip)}"` : ''}><div class="cv">${x.html || esc(x.d ?? '')}</div></td>`;
     });
     h += '</tr>';
   });
@@ -559,7 +568,7 @@ let HQ = {q:'', who:'', sheet:''};
 function histTools(){
   const L = A.list('hsttlog'); const ws = [...new Set(L.map(l => l.who).filter(Boolean))];
   return `<input class="f sm" id="hq" placeholder="Tìm theo nội dung, ô, giá trị…" value="${esc(HQ.q)}"><select class="f sm" id="hw"><option value="">Mọi người</option>${ws.map(w => `<option ${HQ.who === w ? 'selected' : ''}>${esc(w)}</option>`).join('')}</select>
-  <select class="f sm" id="hs"><option value="">Mọi sheet</option>${META.sheets.map(s => `<option value="${s.id}" ${HQ.sheet === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><span class="sp"></span><span class="mut">${L.length} thay đổi</span>`;
+  <select class="f sm" id="hs"><option value="">Mọi sheet</option>${META.sheets.filter(s => !s.hidden).map(s => `<option value="${s.id}" ${HQ.sheet === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select><span class="sp"></span><span class="mut">${L.length} thay đổi</span>`;
 }
 const showVal = v => { if(v === '' || v == null) return '<i class="mut">(trống)</i>'; if(typeof v === 'string' && v.startsWith('{') && v.length > 60) return '<i class="mut">(dữ liệu dòng)</i>'; return esc(typeof v === 'number' ? XC().fmtNum(v, 4) : isIso(v) ? XC().fmtDate(v) : v); };
 function histRows(L){
@@ -622,7 +631,7 @@ function toggleFold(id){ const f = A.ls.get('hstt.fold', {}); f[id] = !f[id]; A.
 /* ---------------- export ---------------- */
 async function exportXlsx(){
   await A.script(A.xlsxSrc()); const XL = window.XLSX; const wb = XL.utils.book_new();
-  META.sheets.forEach(s => {
+  META.sheets.filter(s => !s.hidden).forEach(s => {
     const m = s.kind === 'pay' ? payModelFull(s.id) : gridModel(s.id);
     const aoa = [], fm = {};
     (m.head || []).forEach(hr => aoa.push(m.cols.map(c => { const h = hr.find(x => x.c === c.k); return h ? h.v : ''; })));
@@ -711,7 +720,7 @@ window.addEventListener('mouseup', () => { dragging = false; });
 function startResize(e, k){
   const x0 = e.clientX, col = model.cols.find(c => c.k === k), i = model.cols.indexOf(col); const cg = A.$$('#xt col', rootEl)[i + 1]; const w0 = col.w;
   const mv = ev => { col.w = Math.max(30, w0 + ev.clientX - x0); cg.style.width = col.w + 'px'; };
-  const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); const o = A.ls.get('hstt.w.' + S.sheet, {}); o[k] = col.w; A.ls.set('hstt.w.' + S.sheet, o); repaint(); };
+  const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); const o = A.ls.get('hstt.w2.' + S.sheet, {}); o[k] = col.w; A.ls.set('hstt.w2.' + S.sheet, o); repaint(); };
   window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
 }
 
@@ -722,7 +731,7 @@ A.register('hstt', {async render(el){
   window.XCalc.hsttAgg = (c, k) => H.agg(c, k);
   window.XCalc.holidays = () => [...H.holidays()];
   if(!META){ META = await A.hsttData(); STY = {__m:{}}; Object.values(META.grid).forEach(L => L.forEach(r => { STY[r.sid] = r.st || {}; if(r.m) STY.__m[r.sid] = r.m; })); }
-  if(S.sheet !== 'log' && !META.sheets.find(s => s.id === S.sheet)) S.sheet = 'vnd';
+  if(S.sheet !== 'log' && !META.sheets.find(s => s.id === S.sheet && !s.hidden)) S.sheet = 'vnd';
   let scroll = null;
   repaint = () => { const w = A.$('#xw', el); scroll = w ? [w.scrollTop, w.scrollLeft] : null; const keep = {...sel}; render(el); if(model){ sel = {r:Math.min(keep.r, Math.max(0, model.rows.length - 1)), c:Math.min(keep.c, model.cols.length - 1)}; } const w2 = A.$('#xw', el); if(w2 && scroll){ w2.scrollTop = scroll[0]; w2.scrollLeft = scroll[1]; } if(model && S.sheet !== 'log') paintSel(); };
   A.hsttFocus = (sheet, gid, rid) => { S.sheet = sheet; S.g = ''; S.st = ''; S.q = ''; A.ls.set('hstt.sheet', sheet); repaint(); const i = model.rows.findIndex(x => x.r && x.r.id === rid); if(i >= 0){ sel = {r:i, c:model.cols.findIndex(c => c.k === 'G') || 6}; anchor = null; paintSel(true); } };

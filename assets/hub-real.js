@@ -186,7 +186,7 @@ A.profile({id:'ntpbook', label:'Sổ theo dõi hợp đồng & thanh toán nhà 
       const c = {stt:col(L, 'stt'), ntp:col(L, 'ntp'), dot:col(L, 'dot'), doc:col(L, 'tai lieu'), kind:col(L, 'loai'), lv:col(L, 'muc do'), ct:col(L, 'noi dung'), fix:col(L, 'de nghi'), basis:col(L, 'can cu'), st:col(L, 'tinh trang')};
       kt.rows.slice(h + 1).forEach(r => { const ntp = S(at(r, c.ntp)), ct = S(at(r, c.ct)); if(!ntp || !ct) return; chk.push(clean({ntp, batch:S(at(r, c.dot)), doc:S(at(r, c.doc)), kind:S(at(r, c.kind)), level:S(at(r, c.lv)), content:ct, fix:S(at(r, c.fix)), basis:S(at(r, c.basis)), status:S(at(r, c.st)).replace(/^—$/, '') || (/bat buoc/.test(N(at(r, c.lv))) ? 'Chưa sửa' : ''), stt:S(at(r, c.stt))})); }); } }
 
-    const list = [...C.values()];
+    const list = [...C.values()].filter(x => !/^t[oổ]ng c[oộ]ng/i.test(String(x.no || '').trim()));   // the Excel total row is not a contract
     const known = list.filter(x => findContract(x.no, x.data.party || x.name) || x.data.party);
     list.filter(x => !known.includes(x)).forEach(x => skipped.push('Không rõ nhà thầu: ' + x.no));
     const nPay = known.reduce((s, x) => s + x.pays.length, 0), nSec = known.reduce((s, x) => s + x.secs.length, 0), nNew = known.filter(x => !findContract(x.no, x.data.party)).length;
@@ -253,7 +253,7 @@ A.profile({id:'epcbook', label:'Sổ theo dõi thanh toán hợp đồng EPC', r
       const c = {type:col(L, 'loai bao lanh'), basis:col(L, 'can cu'), rate:col(L, 'ty le'), usd:col(L, 'usd'), vnd:col(L, 'vnd'), rule:col(L, 'han nop&hieu luc'), bank:col(L, 'ngan hang'), no:col(L, 'so bao lanh'), issue:col(L, 'ngay phat hanh'), exp:col(L, 'ngay het han'), st:col(L, 'tinh trang'), note:col(L, 'ghi chu'), first:col(L, 'lan dau')};
       bl.rows.slice(h + 1).forEach(r => { const t = S(at(r, c.type)); if(!t) return; const u = num(at(r, c.usd)), v = num(at(r, c.vnd));
         const tn = N(t), type = /bao hanh/.test(tn) ? 'Bảo lãnh bảo hành' : /giu lai/.test(tn) ? 'Bảo lãnh tiền giữ lại' : /bo sung/.test(tn) ? 'Bảo lãnh tạm ứng bổ sung tuabin khí' : /tam ung/.test(tn) ? 'Bảo lãnh tạm ứng' : /thuc hien/.test(tn) ? 'Bảo lãnh thực hiện hợp đồng' : 'Khác';
-        bonds.push(clean({member:'LILAMA', type, title:t, no:S(at(r, c.no)), bank:S(at(r, c.bank)), amount:v || u || '', cur:v ? 'VND' : u ? 'USD' : '', usd:u || '', vnd:v || '', rate:num(at(r, c.rate)), issue:iso(at(r, c.issue)), expiry:iso(at(r, c.exp)), dueFirst:iso(at(r, c.first)), status:S(at(r, c.st)) || (S(at(r, c.no)) ? 'Còn hiệu lực' : 'Chưa phát hành'),
+        bonds.push(clean({member:'LILAMA', type, title:t, no:S(at(r, c.no)), bank:S(at(r, c.bank)), amount:v || u || '', cur:v ? 'VND' : u ? 'USD' : '', usd:u || '', vnd:v || '', rate:num(at(r, c.rate)), issue:iso(at(r, c.issue)), expiry:iso(at(r, c.exp)), dueFirst:iso(at(r, c.first)), status:S(at(r, c.st)) || (S(at(r, c.no)) ? 'Còn hiệu lực' : iso(at(r, c.first)) && iso(at(r, c.first)) >= A.today() ? 'Chưa phát hành' : 'Chưa cập nhật'),
           note:[S(at(r, c.basis)) && 'Căn cứ ' + S(at(r, c.basis)), S(at(r, c.rule)), u && v ? `Dự kiến ${vnd(u)} USD + ${vnd(v)} VND` : '', S(at(r, c.note))].filter(Boolean).join('. ')})); }); } }
     parts.push({label:'Bảo lãnh LILAMA nộp CĐT', n:bonds.length, note:' – hạn nộp lần đầu, giá trị dự kiến, số BL khi có', route:'evn/bao-lanh/lilama', apply:async () => {
       const E = A.list('jvsec'); const ops = bonds.map(b => { const ex = E.find(x => x.member === 'LILAMA' && (N(x.title || '') === N(b.title) || (b.no && N(x.no) === N(b.no)))) || (!/bo sung|giu lai/.test(N(b.type)) ? E.find(x => x.member === 'LILAMA' && !x.title && x.type === b.type) : null); return {path:`jvsec/${ex ? ex.id : A.uid()}`, data:merge(ex, b)}; }); await A.batchWrite(ops); return {n:ops.length}; }});
@@ -378,7 +378,7 @@ function groupUI(groups){
 }
 
 /* ================= 4. BẢNG ĐÁNH GIÁ NHIỀU NHÀ THẦU (tiêu chí × nhà thầu) ================= */
-A.profile({id:'evalmatrix', label:'Bảng đánh giá hồ sơ năng lực nhiều nhà thầu', route:'evn/mua-sam/danh-gia',
+A.profile({id:'evalmatrix', label:'Bảng đánh giá hồ sơ năng lực nhiều nhà thầu', route:'ntp/mua-sam/danh-gia',
   test:d => d.sheets.some(s => { const h = findRow(s.rows, ['tieu chi danh gia'], 8); return h >= 0 && s.rows[h].filter(c => S(c)).length >= 4 && !/phieu danh gia/.test(N(s.rows[0] && s.rows[0][0])); }) ? 4 : 0,
   parse:async d => {
     const s = d.sheets.find(s => findRow(s.rows, ['tieu chi danh gia'], 8) >= 0); const h = findRow(s.rows, ['tieu chi danh gia'], 8);
@@ -392,7 +392,7 @@ A.profile({id:'evalmatrix', label:'Bảng đánh giá hồ sơ năng lực nhi�
     const pkgName = R5.id ? R5.id.name : title.replace(/^bang danh gia/i, '').trim() || 'Gói thiết bị';
     const ex = R5.ex || (R5.sys ? null : findPkg(pkgName));
     const groups = [{pkgName, pkgId:ex ? ex.id : '', sys:R5.sys, why:R5.why, create:sysCreate(R5.sys, R5.items), kind:'Thiết bị – vật tư', bidders}];
-    return {groups, ui:groupUI(groups), parts:[{label:`Bảng đánh giá: ${bidders.length} nhà thầu`, n, note:` ô đánh giá – theo Phụ lục 5: ${esc(pkgName)}`, route:'evn/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Bảng đánh giá ' + s.name)}]};
+    return {groups, ui:groupUI(groups), parts:[{label:`Bảng đánh giá: ${bidders.length} nhà thầu`, n, note:` ô đánh giá – theo Phụ lục 5: ${esc(pkgName)}`, route:'ntp/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Bảng đánh giá ' + s.name)}]};
   }});
 
 /* ================= 5. SỔ HỒ SƠ NĂNG LỰC NTP THIẾT BỊ (phiếu từng nhà thầu, danh sách 5B, vòng phê duyệt) ================= */
@@ -400,7 +400,7 @@ const RES = {rfc:'Trả lại để sửa', awc:'Chấp thuận có ý kiến', 
 const resOf = (code, st) => { const c = N(code).replace(/\s/g, ''); if(RES[c]) return RES[c]; if(/withdraw|witthdraw|rut/.test(N(code) + ' ' + N(st))) return 'Rút hồ sơ'; return ''; };
 const hsnlId = (abbr, scope, n) => `x-${S(abbr).replace(/[^A-Za-z0-9.\-]/g, '_')}-${S(scope).slice(0, 30).replace(/[^A-Za-z0-9.\-]/g, '_')}-r${n}`;
 const findHsnl = (abbr, scope, n) => A.list('hsnl').find(h => h.id === hsnlId(abbr, scope, n)) || A.list('hsnl').find(h => +h.round === +n && N(h.abbr || h.ntp) === N(abbr) && N(h.scope).slice(0, 20) === N(scope).slice(0, 20));
-A.profile({id:'hsnlbook', label:'Sổ hồ sơ năng lực nhà thầu phụ (phiếu đánh giá, danh sách 5B, vòng trình CĐT)', route:'evn/mua-sam/danh-gia',
+A.profile({id:'hsnlbook', label:'Sổ hồ sơ năng lực nhà thầu phụ (phiếu đánh giá, danh sách 5B, vòng trình CĐT)', route:'ntp/mua-sam/danh-gia',
   test:d => (d.sheets.filter(s => /^phieu danh gia nha thau/.test(N(s.rows[0] && s.rows[0][0]))).length ? 4 : 0) + (sheetBy(d, '01 register 5b', 'register 5b') ? 2 : 0) + (d.sheets.some(s => /theo doi phe duyet nha thau/.test(rowsText(s))) ? 2 : 0),
   parse:async d => {
     const parts = [], skipped = [];
@@ -449,7 +449,7 @@ A.profile({id:'hsnlbook', label:'Sổ hồ sơ năng lực nhà thầu phụ (ph
     const groups = [...bySys.entries()].map(([k, {r, B}]) => k === '?' ? {pkgName:'Chưa rõ hạng mục (không thấy trong PL5)', pkgId:'', kind:'Thiết bị – vật tư', bidders:B}
       : {pkgName:r.id.name, pkgId:r.ex ? r.ex.id : '', sys:r.sys, why:`${B.filter(b => b.pl5 && b.pl5.ok).length}/${B.length} nhà thầu có tên ở mục này`, create:sysCreate(r.sys, r.items), kind:'Thiết bị – vật tư', bidders:B});
     const nCells = bidders.reduce((s, b) => s + Object.keys(b.cells).length, 0);
-    parts.push({label:`Phiếu đánh giá: ${bidders.length} nhà thầu, ${groups.length} gói`, n:nCells + live.reduce((s, x) => s + x.rows.length, 0), note:` ô đánh giá / nhà thầu trong danh sách 5B`, route:'evn/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Sổ HSNL thiết bị')});
+    parts.push({label:`Phiếu đánh giá: ${bidders.length} nhà thầu, ${groups.length} gói`, n:nCells + live.reduce((s, x) => s + x.rows.length, 0), note:` ô đánh giá / nhà thầu trong danh sách 5B`, route:'ntp/mua-sam/danh-gia', apply:st => applyEval(st.groups, 'Sổ HSNL thiết bị')});
     /* c) vòng trình CĐT (Round 1, 2, 3) */
     const rs = d.sheets.find(s => /theo doi phe duyet nha thau/.test(rowsText(s))), rounds = [];
     if(rs){ const h = findRow(rs.rows, ['name company']); if(h >= 0){ const R = rs.rows, top = R[h];
@@ -457,13 +457,13 @@ A.profile({id:'hsnlbook', label:'Sổ hồ sơ năng lực nhà thầu phụ (ph
       R.slice(h + 3).forEach(r => { const ntp = S(r[nameC]); if(!ntp) return; const abbr = S(r[abC]) || shortName(ntp), scope = S(r[scC]);
         starts.forEach((j, k) => { const sent = iso(r[j]), cover = S(r[j + 1]); if(!sent && !cover) return; const code = S(r[j + 4]);
           rounds.push(clean({ntp, abbr, scope, round:k + 1, sentDate:sent, coverNo:cover, replyDate:iso(r[j + 2]), replyRef:S(r[j + 3]), statusCode:code.toUpperCase().replace('ACW', 'AWC'), result:resOf(code, '') || (iso(r[j + 2]) ? '' : 'Chờ CĐT phản hồi'), nextAction:noteC >= 0 ? S(r[noteC]) : '', src:'Excel sổ HSNL – ' + rs.name})); }); }); } }
-    if(rounds.length) parts.push({label:'Hồ sơ năng lực trình CĐT (các vòng)', n:rounds.length, note:' – ngày trình, số thư, phản hồi RFC/AWC/APP', route:'evn/mua-sam/hsnl', apply:async () => {
+    if(rounds.length) parts.push({label:'Hồ sơ năng lực trình CĐT (các vòng)', n:rounds.length, note:' – ngày trình, số thư, phản hồi RFC/AWC/APP', route:'ntp/mua-sam/hsnl', apply:async () => {
       const ops = rounds.map(x => { const ex = findHsnl(x.abbr, x.scope, x.round); return {path:`hsnl/${ex ? ex.id : hsnlId(x.abbr, x.scope, x.round)}`, data:merge(ex, x)}; }); await A.batchWrite(ops); return {n:ops.length}; }});
     return {parts, skipped, ui:groupUI(groups), groups};
   }});
 
 /* ================= 6. BÌA TRÌNH HỒ SƠ NTP (LILAMA → PC → EVNPMB2) ================= */
-A.profile({id:'bia', label:'Sổ bìa trình hồ sơ nhà thầu phụ (LILAMA → PC → CĐT)', route:'evn/mua-sam/hsnl',
+A.profile({id:'bia', label:'Sổ bìa trình hồ sơ nhà thầu phụ (LILAMA → PC → CĐT)', route:'ntp/mua-sam/hsnl',
   test:d => d.sheets.some(s => findRow(s.rows, ['document no', 'transmittal no'], 6) >= 0 && /pmb2/.test(rowsText(s))) ? 4 : 0,
   parse:d => {
     const s = d.sheets.find(s => findRow(s.rows, ['document no', 'transmittal no'], 6) >= 0), R = s.rows, h = findRow(R, ['document no', 'transmittal no'], 6);
@@ -480,7 +480,7 @@ A.profile({id:'bia', label:'Sổ bìa trình hồ sơ nhà thầu phụ (LILAMA 
       || (() => { const b = H.find(h => h.docNo && baseOf(h.docNo) === baseOf(x.docNo)); return b ? H.find(h => +h.round === +x.round && N(h.abbr || h.ntp) === N(b.abbr || b.ntp) && N(h.scope).slice(0, 20) === N(b.scope).slice(0, 20)) : null; })()
       || (x.abbrHint ? H.find(h => x.coverNo && N(h.coverNo) === N(x.coverNo) && N(h.abbr || h.ntp).includes(N(x.abbrHint).split(' ')[0])) : null);
     const nEx = docs.filter(match).length;
-    return {parts:[{label:'Hồ sơ năng lực trình CĐT', n:docs.length, note:` – ${nEx} hồ sơ đã có trên web được cập nhật, ${docs.length - nEx} hồ sơ mới`, route:'evn/mua-sam/hsnl', apply:async () => {
+    return {parts:[{label:'Hồ sơ năng lực trình CĐT', n:docs.length, note:` – ${nEx} hồ sơ đã có trên web được cập nhật, ${docs.length - nEx} hồ sơ mới`, route:'ntp/mua-sam/hsnl', apply:async () => {
       const ops = docs.map(x => { const ex = match(x); const {abbrHint, title, ...rest} = x; const data = merge(ex, {...rest, docTitle:title});
         const base = !ex && H.find(h => h.docNo && N(h.docNo).replace(/ [a-z]$/, '') === N(x.docNo).replace(/ [a-z]$/, ''));
         if(!ex && base){ Object.assign(data, clean({ntp:base.ntp, abbr:base.abbr, scope:base.scope, kind:base.kind, pl5:base.pl5}), {src:'Excel bìa trình hồ sơ NTP'}); }
@@ -613,7 +613,7 @@ A.openZip = async (file, data) => {
         if($('[data-keep]', m.el).checked){ btn.textContent = 'Đang lưu file gốc…'; await A.saveOriginal(file, 'Đánh giá HSNL/' + rootName); }
         const r = await applyEval(groups.map(g => ({...g, bidders:g.bidders.map(({_b, ...b}) => b)})), file.name);
         await A.logUpload({name:file.name, table:'ntpflow', label:'Bộ hồ sơ năng lực (.zip)', rows:r.n});
-        m.close(); A.toast(`Đã rà soát ${D.bidders.length} bộ hồ sơ – ${r.n} ô đánh giá`, 4500); A.refresh(); A.go('evn/mua-sam/danh-gia');
+        m.close(); A.toast(`Đã rà soát ${D.bidders.length} bộ hồ sơ – ${r.n} ô đánh giá`, 4500); A.refresh(); A.go('ntp/mua-sam/danh-gia');
       }catch(e){ console.error(e); btn.disabled = false; btn.textContent = 'Thử lại'; A.toast('Lỗi: ' + (e.message || e), 4500); }
     };
     return;

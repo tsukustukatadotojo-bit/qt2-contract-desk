@@ -329,21 +329,24 @@ A.CUSTOM.epctrack = el => {
 };
 
 /* =================================================================== THEO DÕI THANH TOÁN NTP */
-const ntpC = () => A.list('contracts').filter(c => A.contractSide(c) === 'ntp' && (c.no || c.name) && !/^tổng cộng/i.test(c.no || ''));
+const ntpC = () => A.list('contracts').filter(c => A.contractSide(c) === 'ntp' && (c.no || c.name) && !/^tổng cộng/i.test(c.no || '') && !(A.isInternal && A.isInternal(c)));
 const PST = [['submitDate', 'NTP nộp đủ hồ sơ'], ['sCheck', 'Phòng HĐ kiểm tra xong'], ['sSign', 'Lãnh đạo Ban ký'], ['sTct', 'Chuyển TCT / kế toán Ban'], ['paidDate', 'Đã trả tiền']];
 const pStep = p => { if(p.status === 'Đã thanh toán' || p.paidDate) return 4; for(let i = 3; i >= 0; i--) if(p[PST[i][0]]) return i; return -1; };
 const paid = p => p.status === 'Đã thanh toán' || !!p.paidDate;
 const NTP_DOCS = ['Đề nghị thanh toán', 'Biên bản nghiệm thu khối lượng', 'Bảng tính giá trị', 'Hóa đơn GTGT', 'Bảo lãnh tạm ứng / thực hiện (nếu có)', 'Xác nhận hóa đơn (NTP ngoài LILAMA)'];
 function editPay2(c, i){
   const P = (c.payments || []).slice(); const isNew = i === null || i === undefined; const p = isNew ? {status:'Chưa nộp'} : P[i];
+  if(isNew && A.hsttGroupOf && A.hsttGroupOf(c)){ A.hsttAddFor(c); return; }   // đợt mới của HĐ đã có trong Bảng theo dõi HSTT: thêm ở bảng đó
+  const fromHstt = !!p.hsttId;
   const fld = (k, l, t = 'text') => `<label class="fl"><span>${l}</span><input class="f" ${t === 'date' ? 'type="date"' : 'inputmode="decimal"'} name="${k}" value="${esc(p[k] ?? '')}"></label>`;
-  const m = A.modal({title:`${isNew ? 'Thêm' : 'Cập nhật'} đợt thanh toán – ${c.no || c.name}`, wide:true, body:`<div class="form"><label class="fl w2"><span>Đợt / nội dung</span><input class="f" name="name" value="${esc(p.name || '')}"></label>${fld('amount', 'Giá trị đề nghị', 'text')}${fld('ap', 'Giá trị được duyệt')}${fld('rec', 'Thu hồi tạm ứng')}${fld('ret', 'Giữ lại')}${fld('net', 'Thực trả')}<label class="fl"><span>Ngày dự kiến nộp</span><input class="f" type="date" name="plan" value="${esc(p.plan || '')}"></label>
+  const m = A.modal({title:`${isNew ? 'Thêm' : 'Cập nhật'} đợt thanh toán – ${c.no || c.name}`, wide:true, body:`${fromHstt ? '<p class="note">Số tiền, ngày nhận hồ sơ và ngày chuyển tiền của đợt này lấy từ Bảng theo dõi HSTT – ngày sửa ở đây được ghi lại vào bảng đó.</p>' : ''}<div class="form"><label class="fl w2"><span>Đợt / nội dung</span><input class="f" name="name" value="${esc(p.name || '')}"></label>${fld('amount', 'Giá trị đề nghị', 'text')}${fld('ap', 'Giá trị được duyệt')}${fld('rec', 'Thu hồi tạm ứng')}${fld('ret', 'Giữ lại')}${fld('net', 'Thực trả')}<label class="fl"><span>Ngày dự kiến nộp</span><input class="f" type="date" name="plan" value="${esc(p.plan || '')}"></label>
     <h3 class="w3 fsec">Các bước</h3>${PST.map(s => fld(s[0], s[1], 'date')).join('')}
     <label class="fl w3"><span>Hồ sơ đã đủ</span><div class="cl">${NTP_DOCS.map(o => `<label><input type="checkbox" value="${esc(o)}" ${(p.docsOk || []).includes(o) ? 'checked' : ''}> ${esc(o)}</label>`).join('')}</div></label><label class="fl w3"><span>Ghi chú</span><textarea class="f" rows="2" name="stepNote">${esc(p.stepNote || '')}</textarea></label></div>`,
-    foot:`${isNew ? '' : '<button class="btn danger" data-del>Xóa đợt</button><span style="flex:1"></span>'}<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
+    foot:`${isNew || fromHstt ? '' : '<button class="btn danger" data-del>Xóa đợt</button><span style="flex:1"></span>'}<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Lưu</button>`});
+  if(fromHstt) ['name', 'amount', 'ap', 'rec', 'ret', 'net'].forEach(k => { const x = $(`[name=${k}]`, m.el); if(x) x.readOnly = true; });
   $('[data-ok]', m.el).onclick = async () => { const f = A.formData(m.el); if(!f.name) return A.toast('Chưa nhập tên đợt'); const np = {...p, ...f, docsOk:A.$$('.cl input:checked', m.el).map(x => x.value)}; ['ap', 'rec', 'ret', 'net'].forEach(k => { np[k] = f[k] === '' ? '' : A.toNum(f[k]); });
     np.status = np.paidDate ? 'Đã thanh toán' : np.submitDate ? 'Đã nộp hồ sơ' : 'Chưa nộp'; if(isNew) P.push(np); else P[i] = np;
-    try{ await A.patch('contracts', c.id, {payments:P}); m.close(); A.refresh(); }catch(e){} };
+    try{ if(fromHstt) await A.hsttFromPay(c, np); await A.patch('contracts', c.id, {payments:P}); m.close(); A.refresh(); }catch(e){} };
   const d = $('[data-del]', m.el); if(d) d.onclick = async () => { if(!await A.confirm('Xóa đợt thanh toán này?', 'Xóa')) return; P.splice(i, 1); try{ await A.patch('contracts', c.id, {payments:P}); m.close(); A.refresh(); }catch(e){} };
 }
 A.importSchema('ntppay', {label:'Theo dõi thanh toán nhà thầu phụ', route:'ntp/thanh-toan',
@@ -405,40 +408,6 @@ A.CUSTOM.ntppay = el => {
 /* ---------- Sổ thanh toán theo hợp đồng (bố cục như trang LLM-NTP của file theo dõi) ---------- */
 const vndOf = c => { const v = String(c.value || ''); if(/\/\s*(vị trí|tháng|ngày)|đơn giá/i.test(v)) return null; const m = v.match(/[\d.]{5,}/); return m ? A.toNum(m[0]) : null; };
 A.ntp60 = () => { const all = ntpC(), C = all.some(c => c.in60 === 'Có') ? all.filter(c => c.in60 === 'Có') : all.filter(c => c.in60 !== 'Không'), used = sum(C, c => vndOf(c)), epc = +(A.cfg.epcVnd || 0); return {used, epc, pct:epc ? used / epc * 100 : null, n:C.length}; };
-A.CUSTOM.ntpbookv = el => {
-  let q = '';
-  el.innerHTML = `<div class="vhead"><div><h2>Sổ theo dõi thanh toán nhà thầu phụ</h2></div><span class="sp"></span><div class="btns"><button class="btn pri" data-add>+ Thêm đợt</button><button class="btn" data-up>⬆ Tải file</button><button class="btn" data-xl>Tải Excel</button></div></div>
-    <section class="panel" data-lim></section><section class="panel" style="margin-top:12px"><div class="kpis" data-k></div></section>
-    <section class="panel" style="margin-top:12px"><input class="f" data-q placeholder="Tìm nhà thầu, số hợp đồng, hóa đơn…"><div class="tbox" style="max-height:74vh;margin-top:10px"><table class="stack book" data-t></table></div></section>`;
-  const n0 = v => +v || 0, M = v => v ? A.num(v) : '';
-  const vat = p => p.gthtVat && p.gtht ? p.gthtVat - p.gtht : null;
-  const paint = () => {
-    const L = A.ntp60();
-    $('[data-lim]', el).innerHTML = `<div class="kv lim"><div>Giá HĐ EPC quy đổi VND</div><div><b>${L.epc ? A.num(L.epc) : '—'}</b></div><div>Giá trị giao thầu phụ (tính vào giới hạn 60%)</div><div><b>${A.num(L.used)}</b> <small class="mut">(${L.n} hợp đồng)</small></div><div>Tỷ lệ đã dùng / giới hạn</div><div>${L.pct !== null ? `<b class="${L.pct > 60 ? 'red' : L.pct > 50 ? 'och' : 'teal'}">${L.pct.toFixed(2).replace('.', ',')}% / 60%</b> – ${L.pct > 60 ? 'vượt giới hạn' : 'trong giới hạn'}` : '<span class="mut">Chưa có giá HĐ EPC quy đổi – tải file Theo dõi HĐ NTP</span>'}</div></div>`;
-    const C = ntpC().filter(c => !q || JSON.stringify([c.no, c.party, c.abbr, c.name, (c.payments || []).map(p => [p.name, p.cond])]).toLowerCase().includes(q)).sort((a, b) => ((b.payments || []).length ? 1 : 0) - ((a.payments || []).length ? 1 : 0) || (a.group || '9').localeCompare(b.group || '9') || (a.signDate || '').localeCompare(b.signDate || ''));
-    const P = C.flatMap(c => (c.payments || []).filter(p => p.amount || p.gtht || p.ap || p.submitDate || p.paidDate));
-    $('[data-k]', el).innerHTML = kpi(A.compact(sum(P, p => p.gtht)), 'Giá trị hoàn thành chưa thuế') + kpi(A.compact(sum(P, p => p.ap || A.moneyOf(p.amount))), 'Đề nghị và chấp nhận thanh toán') + kpi(A.compact(sum(P, p => p.ret)), 'Giá trị giữ lại') + kpi(A.compact(sum(P, p => p.rec)), 'Thu hồi tạm ứng');
-    let i = 0;
-    $('[data-t]', el).innerHTML = `<thead><tr><th>Stt</th><th>Nhà thầu · Hợp đồng / Đợt</th><th>Nội dung</th><th>Giá HĐ chưa thuế</th><th>Tạm ứng</th><th>GTHT chưa thuế</th><th>Thuế GTGT</th><th>GTHT gồm thuế</th><th>Giữ lại</th><th>Thu hồi TU</th><th>Đề nghị & chấp nhận</th><th>Ngày nhận HSTT</th><th>Hạn TT</th><th>Ngày duyệt TT</th><th>Chuyển tiền</th><th>Hóa đơn</th><th>Tình trạng</th></tr></thead><tbody>${C.map(c => {
-      const R = (c.payments || []).map((p, j) => ({p, j})).filter(x => x.p.amount || x.p.gtht || x.p.ap || x.p.submitDate || x.p.paidDate || x.p.status === 'Đã thanh toán');
-      const adv = typeof c.advance === 'number' && c.advance > 0 && c.advance < 1 ? `${Math.round(c.advance * 100)}%` : c.advance && c.advance !== 0 ? String(c.advance) : '';
-      const head = `<tr class="eg bk"><td data-l="Stt"><b>${++i}</b></td><td data-l="Nhà thầu · HĐ"><b>${esc(c.abbr || (c.party || '').replace(/\s*\(MST.*$/i, '').slice(0, 40))}</b><br><small>${esc(c.no || '')}</small></td><td data-l="Nội dung"><small>${esc((c.name || '').slice(0, 120))}</small></td><td data-l="Giá HĐ chưa thuế" class="num">${vndOf(c) ? A.num(vndOf(c)) : `<small>${esc(String(c.value || '').split(';')[0])}</small>`}</td><td data-l="Tạm ứng" class="num">${esc(adv)}</td>
-        <td data-l="GTHT chưa thuế" class="num"><b>${M(sum(R, x => x.p.gtht))}</b></td><td data-l="Thuế GTGT" class="num">${M(sum(R, x => vat(x.p)))}</td><td data-l="GTHT gồm thuế" class="num"><b>${M(sum(R, x => x.p.gthtVat))}</b></td><td data-l="Giữ lại" class="num">${M(sum(R, x => x.p.ret))}</td><td data-l="Thu hồi TU" class="num">${M(sum(R, x => x.p.rec))}</td><td data-l="Đề nghị & chấp nhận" class="num"><b>${M(sum(R, x => x.p.ap || A.moneyOf(x.p.amount)))}</b></td>
-        <td data-l="Hạn TT" colspan="6"><small class="mut">${esc(c.payDays ? `Hạn TT ${c.payDays} ${/làm việc/i.test(c.dayType || '') ? 'ngày làm việc' : 'ngày'}` : '')}${c.retention ? ` · giữ lại ${typeof c.retention === 'number' && c.retention < 1 ? Math.round(c.retention * 100) + '%' : esc(String(c.retention))}` : ''}${c.recover && c.recover !== '0' ? ` · thu hồi ${/^0?\.\d+$/.test(String(c.recover)) ? (c.recover * 100).toFixed(1).replace('.0', '').replace('.', ',') + '%' : esc(String(c.recover))}` : ''}</small></td><td data-l=""><button class="btn sm" data-np="${esc(c.id)}">+ Đợt</button></td></tr>`;
-      return head + R.map(({p, j}) => { const nm = String(p.name || ''), k = nm.split(' – ')[0], rest = nm.slice(k.length + 3); const paid = p.status === 'Đã thanh toán';
-        return `<tr class="ed" data-u="${esc(c.id)}|${j}"><td data-l=""></td><td data-l="Đợt"><b>${esc(k)}</b></td><td data-l="Nội dung"><small>${esc(rest.slice(0, 140))}</small></td><td data-l=""></td><td data-l=""></td><td data-l="GTHT chưa thuế" class="num">${M(p.gtht)}</td><td data-l="Thuế GTGT" class="num">${M(vat(p))}</td><td data-l="GTHT gồm thuế" class="num">${M(p.gthtVat)}</td><td data-l="Giữ lại" class="num">${M(p.ret)}</td><td data-l="Thu hồi TU" class="num">${M(p.rec)}</td><td data-l="Đề nghị & chấp nhận" class="num"><b>${p.ap ? A.num(p.ap) : esc(p.amount || '')}</b></td>
-          <td data-l="Ngày nhận HSTT">${p.submitDate ? A.fmt(p.submitDate) : ''}</td><td data-l="Hạn TT">${p.dueDate ? `<span class="${!paid && p.dueDate < today() ? 'red' : ''}">${A.fmt(p.dueDate)}</span>` : ''}</td><td data-l="Ngày duyệt TT">${p.approveDate ? A.fmt(p.approveDate) : ''}</td><td data-l="Chuyển tiền">${p.paidDate ? A.fmt(p.paidDate) : paid ? '<small>Đã TT</small>' : ''}</td><td data-l="Hóa đơn"><small>${esc(String(p.cond || '').replace(/^Hóa đơn\s*/, ''))}</small></td><td data-l="Tình trạng"><span class="tag ${paid ? 'ok' : p.submitDate ? 'och' : ''}">${esc(p.status || 'Chưa nộp')}</span></td></tr>`; }).join(''); }).join('') || '<tr class="emptyrow"><td data-l="" colspan="17"><div class="empty">Chưa có hợp đồng nhà thầu phụ.</div></td></tr>'}</tbody>`;
-  };
-  el.addEventListener('click', e => { const u = e.target.closest('tr.ed[data-u]'); if(u){ const [id, j] = u.dataset.u.split('|'); editPay2(A.byId('contracts', id), +j); } const np = e.target.closest('[data-np]'); if(np) editPay2(A.byId('contracts', np.dataset.np), null); });
-  $('[data-q]', el).oninput = e => { q = e.target.value.toLowerCase(); paint(); };
-  $('[data-add]', el).onclick = () => { const C = ntpC(); const m = A.modal({title:'Thêm đợt thanh toán – chọn hợp đồng', body:`<select class="f" data-c>${C.map(c => `<option value="${esc(c.id)}">${esc(c.no || c.name)} – ${esc((c.party || '').slice(0, 40))}</option>`).join('')}</select>`, foot:`<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Tiếp</button>`}); $('[data-ok]', m.el).onclick = () => { const id = $('[data-c]', m.el).value; m.close(); editPay2(A.byId('contracts', id), null); }; };
-  $('[data-up]', el).onclick = () => A.pickFile('.xlsx,.xls,.xlsm', fl => A.openImport(fl));
-  $('[data-xl]', el).onclick = async () => { const X = await xls(); const rows = [['Stt', 'Nhà thầu', 'Hợp đồng số / Đợt', 'Nội dung', 'Giá HĐ chưa thuế', 'Tạm ứng', 'GTHT chưa thuế', 'Thuế GTGT', 'GTHT gồm thuế', 'Giữ lại', 'Thu hồi TU', 'Đề nghị và chấp nhận', 'Ngày nhận HSTT', 'Hạn TT', 'Ngày duyệt TT', 'Ngày chuyển tiền', 'Hóa đơn', 'Tình trạng']]; let i = 0;
-    ntpC().forEach(c => { rows.push([++i, c.abbr || c.party, c.no, c.name, vndOf(c) || c.value, c.advance, '', '', '', '', '', '', '', '', '', '', '', '']); (c.payments || []).forEach(p => rows.push(['', '', p.name, '', '', '', n0(p.gtht), n0(vat(p)), n0(p.gthtVat), n0(p.ret), n0(p.rec), p.ap || p.amount || '', A.fmt(p.submitDate), A.fmt(p.dueDate), A.fmt(p.approveDate), p.paidDate ? A.fmt(p.paidDate) : '', p.cond || '', p.status || ''])); });
-    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'LLM-NTP (VND)'); X.writeFile(wb, `So theo doi thanh toan NTP ${today()}.xlsx`); };
-  paint(); return A.onChange(() => { if(A.idle()) paint(); });
-};
-
 /* =================================================================== BẢNG ĐÁNH GIÁ HỒ SƠ NĂNG LỰC */
 const CRIT = [
   {g:'Điều kiện chung của hợp đồng (LILAMA tự kiểm soát)', k:'c1', code:'1', l:'1. Không giao thầu phụ quá 60% khối lượng (trừ NTP đặc biệt và phần tự mua sắm)', kw:[]},
@@ -557,7 +526,7 @@ const has = (t, arr) => arr.filter(k => t.includes(k)).length;
 A.DOC_HANDLERS.push({id:'hsnl', label:'Hồ sơ năng lực nhà thầu', action:'Đưa vào Bảng đánh giá hồ sơ năng lực (tự rà soát)', test:t => has(t, ['iso', 'bao cao tai chinh', 'dang ky doanh nghiep', 'hop dong tuong tu', 'nang luc', 'ho so nang luc', 'company profile', 'cam ket', 'thu y dinh']),
   run:file => { const P = A.list('ntpflow'); if(!P.length) return A.toast('Chưa có gói thầu – tạo gói ở mục Mua sắm trước.', 4200);
     const m = A.modal({title:'Đưa hồ sơ vào bảng đánh giá', body:`<label class="fl"><span>Gói thầu</span><select class="f" data-p>${P.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</select></label>`, foot:`<button class="btn" data-x>Hủy</button><button class="btn pri" data-ok>Tiếp</button>`});
-    $('[data-ok]', m.el).onclick = () => { const r = A.byId('ntpflow', $('[data-p]', m.el).value); m.close(); pickBidder(r, b => { autoReview(r, b, [file]); A.nextCtx = {pkg:r.id}; A.go('evn/mua-sam/danh-gia'); }); }; }});
+    $('[data-ok]', m.el).onclick = () => { const r = A.byId('ntpflow', $('[data-p]', m.el).value); m.close(); pickBidder(r, b => { autoReview(r, b, [file]); A.nextCtx = {pkg:r.id}; A.go('ntp/mua-sam/danh-gia'); }); }; }});
 A.DOC_HANDLERS.push({id:'pay', label:'Hồ sơ thanh toán', action:'Cập nhật đợt thanh toán', test:t => has(t, ['de nghi thanh toan', 'thanh toan dot', 'gia tri de nghi', 'payment application', 'bang ke', 'ho so thanh toan']) * 1.2,
   run:async (file, data) => {
     const raw = data.text || ''; const nums = (raw.match(/\d{1,3}(?:[.,]\d{3}){2,}/g) || []).map(A.toNum).filter(Boolean); const amt = nums.length ? Math.max(...nums) : '';
