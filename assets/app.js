@@ -259,7 +259,7 @@ App.alerts = () => {
       else if(App.diff(today, d.decide) <= win) push('soon', `Sắp đến mốc 28 ngày trước hạn ${s.type} – ${c.no || c.name}`, d.decide, cv, '', 'Bảo lãnh');
     });
     (c.payments || []).forEach(p => {
-      if(p.status === 'Đã thanh toán') return;
+      if(p.status === 'Đã thanh toán' || (App.hsttCovers && App.hsttCovers(c))) return;   // subcontract payments tracked in the HSTT workbook
       if(p.status === 'Đã nộp hồ sơ' && p.submitDate){
         const due = App.addDays(p.submitDate, +(c.payDays || 42));
         const st = App.status(due, false, 7);
@@ -316,7 +316,7 @@ App.VIEWFILES = VIEWFILES;
 App.register = (id, view) => { App.views[id] = view; };
 App.ctx = {};
 let cleanup = null, routeSeq = 0;
-App.V = '20261211j';
+App.V = '20261217a';
 App.loadView = async id => { if(!App.views[id]) await App.script('assets/' + VIEWFILES[id] + '?v=' + App.V); return App.views[id]; };
 async function route(){
   const raw = decodeURIComponent((location.hash || '').slice(1)) || 'evn';

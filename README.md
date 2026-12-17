@@ -69,3 +69,7 @@ Tiêu chí đánh giá hồ sơ năng lực theo mẫu CĐT (Attachment III.10 �
 - Lọc trùng theo **nội dung** (mã băm SHA-256 của file; file > 256 MB băm theo dung lượng + đầu/giữa/cuối), không theo tên: file đã có thì dùng lại bản đã lưu, không tải lại; trong file nén lọc theo CRC32 + dung lượng. Danh sách mã băm lưu ở bảng `filehash`.
 - Dòng dữ liệu trùng nội dung (cùng file gốc, cùng số hiệu, hoặc các cột chính giống hệt) được gộp vào dòng đã có thay vì thêm mới.
 - File không tải lên được hiện ở khung đỏ góc dưới (tên, dung lượng, lý do) với nút **Thử lại**, và ghi vào nhật ký tải lên.
+
+## Bảng theo dõi HSTT nhà thầu phụ (17/12/2026)
+- NTP → Theo dõi thanh toán → **Bảng theo dõi HSTT (như Excel)**: bố cục y hệt file `theo_doi_HSTT_NTP.xlsx` (11 sheet), sửa trực tiếp trong ô, công thức tự tính như Excel (VAT, đề nghị TT, hạn TT theo ngày lịch / ngày làm việc / lùi ngày nghỉ, tình trạng), lịch sử chỉnh sửa từng ô, hoàn tác, xuất Excel.
+- **Nạp HSTT (bản scan)**: đọc PDF/ảnh ngay trong trình duyệt (OCR Tesseract tại máy), lấy số liệu, đối chiếu tỷ lệ HĐ, bằng chữ, tài khoản, MST, lũy kế; bản scan không được tải lên hay lưu ở đâu.
