@@ -35,10 +35,29 @@ function prep(canvas){
   for(let p = 0, i = 0; p < tot; p++, i += 4){ const v = bin[p] === 1 ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v; }
   c.putImageData(im, 0, 0); return canvas;
 }
-async function ocrCanvas(canvas, onLog){
+/* a gentler second view of the same page: grey, contrast stretched, no thresholding – read independently to cross-check */
+function prep2(canvas){
+  const c = canvas.getContext('2d', {willReadFrequently:true}); const im = c.getImageData(0, 0, canvas.width, canvas.height), d = im.data;
+  let lo = 255, hi = 0; const g = new Uint8Array(d.length / 4);
+  for(let i = 0, p = 0; i < d.length; i += 4, p++){ const r = d[i], gg = d[i + 1], b = d[i + 2]; const v = (r > 150 && r > gg + 50 && r > b + 50) ? 255 : Math.round(r * 0.3 + gg * 0.5 + b * 0.2); g[p] = v; if(v < lo) lo = v; if(v > hi) hi = v; }
+  const k = hi > lo ? 255 / (hi - lo) : 1; for(let i = 0, p = 0; i < d.length; i += 4, p++){ const v = Math.max(0, Math.min(255, Math.round((g[p] - lo) * k))); d[i] = d[i + 1] = d[i + 2] = v; }
+  c.putImageData(im, 0, 0); return canvas;
+}
+const cloneCanvas = cv => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
+/* a JPEG of the page for the AI reviewer – kept only in this tab's memory and dropped as soon as the review ends */
+function snap(cv, max = 2000){
+  const k = Math.min(1, max / Math.max(cv.width, cv.height)); const c = document.createElement('canvas'); c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(cv, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(b => { c.width = c.height = 1; r(b); }, 'image/jpeg', 0.88));
+}
+let OPT = {img:false, twice:false};
+async function ocrCanvas(canvas, onLog, page){
   const w = await ocrWorker(onLog);
+  if(page && OPT.img) page.img = await snap(canvas);
+  const second = OPT.twice ? cloneCanvas(canvas) : null;
   const r = await w.recognize(prep(canvas));
   canvas.width = canvas.height = 1;
+  if(second && page){ const r2 = await w.recognize(prep2(second)); page.text2 = r2.data.text || ''; second.width = second.height = 1; }
   return r.data.text || '';
 }
 async function imageCanvas(file){
@@ -65,15 +84,18 @@ async function readFiles(files, say){
           const cv = document.createElement('canvas'); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height);
           const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
           await pg.render({canvasContext:cx, viewport:v2}).promise;
-          t = await ocrCanvas(cv, m => { if(m.status === 'recognizing text') say(`${f.name}: trang ${i}/${n} – ${Math.round(m.progress * 100)}%`); else if(/loading|initializ/.test(m.status)) say('Đang chuẩn bị bộ nhận dạng chữ (lần đầu mất ~10–20 giây)…'); });
-          out.push({file:f.name, page:i, text:t, ocr:true});
-        } else { say(`${f.name}: đọc chữ trang ${i}/${n}…`); out.push({file:f.name, page:i, text:t, ocr:false}); }
+          const pgo = {file:f.name, page:i, ocr:true};
+          t = await ocrCanvas(cv, m => { if(m.status === 'recognizing text') say(`${f.name}: trang ${i}/${n} – ${Math.round(m.progress * 100)}%`); else if(/loading|initializ/.test(m.status)) say('Đang chuẩn bị bộ nhận dạng chữ (lần đầu mất ~10–20 giây)…'); }, pgo);
+          pgo.text = t; out.push(pgo);
+        } else { say(`${f.name}: đọc chữ trang ${i}/${n}…`); const pgo = {file:f.name, page:i, text:t, ocr:false};
+          if(OPT.img){ const vp = pg.getViewport({scale:1}); const v2 = pg.getViewport({scale:Math.min(2.5, 1800 / vp.width)}); const cv = document.createElement('canvas'); cv.width = Math.round(v2.width); cv.height = Math.round(v2.height); const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); await pg.render({canvasContext:cx, viewport:v2}).promise; pgo.img = await snap(cv); cv.width = cv.height = 1; }
+          out.push(pgo); }
         pg.cleanup();
       }
       await pdf.destroy();
     } else if(/\.(jpe?g|png|webp|bmp|gif|tiff?)$/.test(name) || /^image\//.test(f.type || '')){
-      say(`${f.name}: nhận dạng chữ…`);
-      out.push({file:f.name, page:1, text:await ocrCanvas(await imageCanvas(f), m => { if(m.status === 'recognizing text') say(`${f.name}: ${Math.round(m.progress * 100)}%`); else if(/loading|initializ/.test(m.status)) say('Đang chuẩn bị bộ nhận dạng chữ (lần đầu mất ~10–20 giây)…'); }), ocr:true});
+      say(`${f.name}: nhận dạng chữ…`); const pgo = {file:f.name, page:1, ocr:true};
+      out.push(Object.assign(pgo, {text:await ocrCanvas(await imageCanvas(f), m => { if(m.status === 'recognizing text') say(`${f.name}: ${Math.round(m.progress * 100)}%`); else if(/loading|initializ/.test(m.status)) say('Đang chuẩn bị bộ nhận dạng chữ (lần đầu mất ~10–20 giây)…'); }, pgo)}));
     } else {
       await A.script(A.V ? 'assets/extract.js?v=' + A.V : 'assets/extract.js'); say(`${f.name}: đọc nội dung…`);
       const r = await A.extractText(f); out.push({file:f.name, page:1, text:r.text || '', ocr:false});
@@ -201,14 +223,14 @@ function findDot(text){
 function findInvoice(text){
   const U = X().noAcc(text).toUpperCase(); let serial = null, no = null, date = '';
   const m = /\b([12]\s?C\s?\d{2}\s?[A-Z]{2,4})\b/.exec(U);
-  if(m){ serial = m[1].replace(/\s/g, ''); const after = U.slice(m.index, m.index + 260); const n = /(?:SO|NO)\.?\)?\s*(?:\(NO\.?\))?\s*[:.]?\s*(\d{1,8})\b/.exec(after.slice(m[0].length)); if(n) no = n[1].replace(/^0+(?=\d)/, '');
+  if(m){ serial = m[1].replace(/\s/g, ''); const after = U.slice(m.index, m.index + 260); const n = /(?:SO|NO)\.?\)?\s*(?:\(NO\.?\))?\s*[:.]?\s*(\d{1,8})\b/.exec(after.slice(m[0].length)); if(n) no = n[1];   // as printed – the leading zeros are part of the invoice number
     const tx = text.normalize('NFC'); const after2 = A.findDates ? A.findDates(tx.slice(m.index, m.index + 400)) : []; const before = A.findDates ? A.findDates(tx.slice(Math.max(0, m.index - 160), m.index)) : [];
     date = after2.length ? after2[0].v : before.length ? before[before.length - 1].v : ''; }
   return {serial, no, date};
 }
 function findDntt(text){
   const U = X().noAcc(text).toUpperCase();
-  const m = /\b(\d{1,4}[0-9A-Z.\/-]{0,14}(?:DNTT|VS\d*TT)[0-9A-Z.\/-]{0,10})\b/.exec(U) || /(?:SO|NO)\.?\s*[:\/]?\s*(\d{1,4}\/\s?DNTT\/?[A-Z0-9-]*)/.exec(U);
+  const m = /\b(\d{1,4}[0-9A-Z.\/-]{0,14}(?:DNTT|VS\d*TT)[0-9A-Z.\/&-]{0,10}[0-9A-Z])/.exec(U) || /(?:SO|NO)\.?\s*[:\/]?\s*(\d{1,4}\/\s?DNTT\/?[A-Z0-9-]*)/.exec(U);
   return m ? m[1].replace(/\s/g, '') : '';
 }
 function wordsAmounts(text){
@@ -223,6 +245,17 @@ function findAccounts(text){
   const t = noAcc(text), out = []; const re = /(tai khoan|account|\bstk\b|so tk|tk so|\btk\b)[^\d\n]{0,40}([\d][\d .-]{6,24}\d)/g; let m;
   while((m = re.exec(t))){ const d = m[2].replace(/\D/g, ''); if(d.length >= 8 && d.length <= 19) out.push(d); }
   return [...new Set(out)];
+}
+/* the period the next đợt should cover, continuing the contract's own pattern (kỳ 25/09–24/10/2026 → kỳ 25/10–24/11/2026; tháng 07/2026 → tháng 08/2026) */
+function nextPeriod(g){
+  if(!g) return null; const R = H.rows(g.id).filter(r => r.kind === 'dot' && r.D); const last = R[R.length - 1]; if(!last) return null;
+  const d = String(last.D), pad = n => String(n).padStart(2, '0');
+  let m = /^(.*?)kỳ\s*(\d{1,2})\/(\d{1,2})\s*[–-]\s*(\d{1,2})\/(\d{1,2})\/(20\d{2})/i.exec(d);
+  if(m){ const [, pre, d1, m1, d2, m2, y] = m; const nm1 = +m1 % 12 + 1, nm2 = +m2 % 12 + 1, y2 = +m2 === 12 ? +y + 1 : +y;
+    return {text:`${pre}kỳ ${pad(d1)}/${pad(nm1)}–${pad(d2)}/${pad(nm2)}/${y2}`, after:d}; }
+  m = /^(.*?)tháng\s*(\d{1,2})\/(20\d{2})/i.exec(d);
+  if(m){ const mo = +m[2] % 12 + 1, y = +m[2] === 12 ? +m[3] + 1 : +m[3]; return {text:`${m[1]}tháng ${pad(mo)}/${y}`, after:d}; }
+  return null;
 }
 /* text → proposal + checks */
 A.hsttParse = (pages, sheet) => {
@@ -239,7 +272,7 @@ A.hsttParse = (pages, sheet) => {
   const tuAmt = dot.kind === 'tu' ? ((C.F[0] || C.N[0] || {}).v || null) : null;
   const P = {g:g ? g.id : '', kind:dot.kind, label:dot.kind === 'tu' ? 'Tạm ứng' : dot.kind === 'gl' ? 'Giữ lại' : (dot.n ? `Đợt ${dot.n}` : ''), D:dot.period ? (g && /vệ sinh/i.test(g.D || '') ? 'Dịch vụ vệ sinh ' : g && /bảo vệ/i.test(g.D || '') ? 'Dịch vụ bảo vệ ' : '') + dot.period : '',
     G:sol ? sol.G : '', W:sol && sol.w !== null ? sol.w : '', J:sol ? sol.J || '' : '', K:sol ? sol.K || '' : '', L:sol ? sol.L || '' : '', F:tuAmt || '', Nseen:sol ? sol.N : tuAmt, Hseen:sol ? sol.H : null, Iseen:sol ? sol.I : null,
-    S:inv.serial ? `${inv.serial}${inv.no ? ' – ' + inv.no : ''}` : '', invDate:inv.date, AA:dntt, O:A.today(), conf:sol ? sol.s : 0, pages:pages.length, ocr:pages.filter(p => p.ocr).length};
+    S:inv.serial ? `${inv.serial}${inv.no ? ' – ' + inv.no : ''}` : '', invDate:inv.date, AA:dntt, O:'', conf:sol ? sol.s : 0, pages:pages.length, ocr:pages.filter(p => p.ocr).length};
   P.auto = new Set(Object.entries({g:hit, label:dot.n || dot.kind !== 'dot', D:dot.period, G:sol && sol.G, W:sol && sol.w !== null, J:sol && sol.J, K:sol && sol.K, L:sol && sol.L, F:tuAmt, S:inv.serial, AA:dntt}).filter(([, v]) => v).map(([k]) => k));
   P.ctx = {hit, ctx, words:wordsAmounts(text), accounts:findAccounts(text), lk:C.lk.map(x => x.v), dates:(A.findDates ? A.findDates(text) : []).map(d => d.v).filter((v, i, a) => a.indexOf(v) === i).slice(0, 8)};
   return P;
@@ -273,6 +306,116 @@ function checks(P, g){
   return out;
 }
 
+/* ---------------- multi-pass review (AI when the page can ask Claude, otherwise two independent OCR readings) ---------------- */
+async function aiSample(){
+  try{ if(!window.claude || !window.claude.use) return null; const s = await window.claude.use('sample'); if(!s) return null;
+    const lim = s.limits ? await s.limits().catch(() => ({})) : {}; return lim && lim.images === false ? null : s; }catch(e){ return null; }
+}
+const AI_SHAPE = `{
+ "hop_dong_so": "số HĐ đúng như in", "nha_thau": "", "mst_nha_thau": "",
+ "loai": "dot | tu | giu_lai | quyet_toan",
+ "dot": "Đợt 8", "ky": "kỳ/tháng thực hiện, vd 25/10–24/11/2026", "noi_dung": "nội dung thanh toán",
+ "gtht_chua_thue": 0, "thue_suat": 0.08, "thue_gtgt": 0, "gtht_gom_thue": 0,
+ "giu_lai": 0, "thu_hoi_tam_ung": 0, "khau_tru": 0, "khac": 0,
+ "de_nghi_thanh_toan": 0, "bang_chu": "số tiền bằng chữ chép nguyên văn",
+ "luy_ke_ky_truoc": null, "luy_ke_den_ky_nay": null,
+ "dntt_so": "", "dntt_ngay": "YYYY-MM-DD",
+ "ngay_nhan_ho_so": "YYYY-MM-DD hoặc null (chỉ khi có dấu/chữ ký nhận hồ sơ của LILAMA)",
+ "tai_khoan": [{"so": "", "ngan_hang": "", "chu_tk": ""}],
+ "hoa_don": [{"ky_hieu": "1C26TTT", "so": "00000183", "ngay": "YYYY-MM-DD", "mst_ban": "", "mst_mua": "", "tien_chua_thue": 0, "thue_suat": 0.08, "tien_thue": 0, "tong": 0, "bang_chu": "", "ma_cqt": ""}],
+ "tai_lieu": [{"ten": "tên giấy tờ", "trang": "1-2", "so_ngay": "số/ngày văn bản", "ky": true, "dong_dau": true, "ghi_chu": ""}],
+ "khong_doc_ro": ["chỗ nào mờ, bị che, không chắc chắn"]
+}`;
+const AI_RULES = `Quy tắc bắt buộc:
+- Chép từng chữ số đúng như in trên giấy; không làm tròn, không tự tính ra số rồi điền thay số in; không đoán. Ô nào không có trên giấy thì để null.
+- Số tiền ghi là số nguyên VND, không dấu chấm/phẩy (vd 56700000). Thuế suất dạng thập phân (8% → 0.08). Ngày dạng YYYY-MM-DD.
+- Số hóa đơn giữ nguyên các số 0 đứng đầu như in (vd 00000183). Có nhiều hóa đơn thì liệt kê đủ.
+- Liệt kê đủ mọi giấy tờ có trong bộ hồ sơ (ĐNTT, bảng tính giá trị, biên bản nghiệm thu, bảng chấm công, hóa đơn, …), ghi có chữ ký và dấu đỏ hay không.
+- Chỗ nào mờ hoặc không chắc, ghi vào khong_doc_ro thay vì đoán.
+Chỉ trả về một đối tượng JSON đúng mẫu, không thêm chữ nào khác.`;
+const aiAsk = async (sample, prompt, images) => {
+  const opts = () => ({images, modelTier:'complex', cache:false});
+  const parse = t => { t = String(t || '').replace(/```(?:json)?/g, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); return JSON.parse(t.slice(a, b + 1)); };
+  try{ return parse((await sample(prompt, opts())).text); }
+  catch(e){ if(e && e.code) throw e; return parse((await sample(prompt + '\n\nLƯU Ý: lần trước trả lời sai định dạng. Chỉ trả về đúng một đối tượng JSON.', opts())).text); }
+};
+function aiPrompt(pass, n){
+  return `Bạn là cán bộ kiểm soát hồ sơ thanh toán của LILAMA (Tổng thầu, MST 0100106313) trên dự án NMNĐ LNG Quảng Trạch II. ${n} ảnh đính kèm là các trang của MỘT bộ hồ sơ thanh toán (HSTT) do nhà thầu phụ gửi.
+${pass === 1 ? 'Đọc lần lượt từng trang từ đầu đến cuối.' : 'Đây là lần đọc độc lập thứ hai: đọc từ trang CUỐI ngược lên trang đầu, đọc lại từng con số theo từng chữ số, không dựa vào lần đọc nào trước.'}
+Lấy toàn bộ thông tin sau và trả về JSON đúng mẫu:
+${AI_SHAPE}
+${AI_RULES}`;
+}
+/* the fields compared across readings: [form field, label, AI path, OCR value getter, kind] */
+const FIELDS = [
+  ['ct', 'Số hợp đồng', a => a.hop_dong_so, P => P.ctx.hit && A.byId('hsttg', P.g) ? A.byId('hsttg', P.g).C : '', 'code'],
+  ['label', 'Đợt', a => a.loai === 'tu' ? 'Tạm ứng' : a.dot ? String(a.dot).replace(/^\s*(đợt|dot)\s*0*(\d+).*$/i, 'Đợt $2') : '', P => P.label, 'text'],
+  ['G', 'GTHT chưa thuế (G)', a => a.gtht_chua_thue, P => P.G, 'num'],
+  ['W', 'Thuế suất (W)', a => a.thue_suat, P => P.W, 'rate'],
+  ['Hs', 'Thuế GTGT', a => a.thue_gtgt, P => P.Hseen, 'num'],
+  ['Is', 'Giá trị gồm thuế', a => a.gtht_gom_thue, P => P.Iseen, 'num'],
+  ['J', 'Giữ lại (J)', a => a.giu_lai, P => P.J, 'num0'],
+  ['K', 'Thu hồi tạm ứng (K)', a => a.thu_hoi_tam_ung, P => P.K, 'num0'],
+  ['L', 'Khấu trừ (L)', a => a.khau_tru, P => P.L, 'num0'],
+  ['Ns', 'Đề nghị thanh toán', a => a.de_nghi_thanh_toan, P => P.Nseen, 'num'],
+  ['S', 'Hóa đơn – ký hiệu, số', a => (a.hoa_don || []).map(h => `${h.ky_hieu || ''} – ${h.so || ''}`).join('; '), P => P.S, 'inv'],
+  ['inv', 'Ngày hóa đơn', a => ((a.hoa_don || [])[0] || {}).ngay, P => P.invDate, 'date'],
+  ['AA', 'Số ĐNTT', a => a.dntt_so, P => P.AA, 'code'],
+];
+const normV = (v, k) => {
+  if(v === null || v === undefined || v === '') return k === 'num0' ? 0 : '';
+  if(k === 'num' || k === 'num0'){ const n = typeof v === 'number' ? v : X().parseNum(String(v)); return n === null || isNaN(n) ? '' : Math.round(n); }
+  if(k === 'rate'){ let n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); if(isNaN(n)) return ''; if(n >= 1) n /= 100; return Math.round(n * 1000) / 1000; }
+  if(k === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '';
+  if(k === 'inv') return String(v).split(';').map(x => alnum(x).replace(/(\D)0+(?=\d)/g, '$1')).filter(Boolean).sort().join(';');
+  return alnum(v);
+};
+const showV = (v, k) => v === '' || v === null || v === undefined ? '—' : (k === 'num' || k === 'num0') ? X().fmtNum(v) : k === 'rate' ? Math.round(v * 100) + '%' : k === 'date' ? X().fmtDate(v) : String(v);
+/* decide each field from the readings; a field is settled only when independent readings agree */
+function decide(readings){
+  return FIELDS.map(([f, l, , , k]) => {
+    const vals = readings.map(r => f in r.v ? r.v[f] : undefined);
+    const R = readings.map((r, i) => ({...r, has:f in r.v, n:normV(vals[i], k), raw:vals[i]})).filter(r => r.has);
+    const ai = R.filter(r => r.ai), ocr = R.filter(r => !r.ai);
+    const pool = ai.length ? ai : ocr, present = pool.filter(r => r.n !== '');
+    const tally = {}; present.forEach(r => { tally[r.n] = (tally[r.n] || 0) + 1; });
+    const top = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+    const pick = top ? present.find(r => String(r.n) === top[0]) : null;
+    const all = top && top[1] >= 2 && top[1] === present.length, most = top && top[1] >= 2;
+    const ocrOk = !ai.length || !ocr.length || ocr.every(r => r.n === '' || r.n === 0 || !pick || String(r.n) === String(pick.n));
+    const st = !pick ? 'none' : all && ocrOk ? 'ok' : most ? 'warn' : 'bad';
+    return {f, l, k, vals, st, val:pick ? pick.raw : '', why:!pick ? 'Không lần đọc nào thấy' : all && ocrOk ? `Khớp ${top[1]}/${present.length} lần đọc` : all ? 'AI khớp nhau, khác nhận dạng chữ – lấy theo AI' : most ? `Khớp ${top[1]}/${present.length} lần đọc – xem lại` : 'Các lần đọc không khớp – phải kiểm tra trên bản giấy'};
+  });
+}
+
+/* checks only the AI reading can make: invoice against the figures, tax codes, signatures/seals, duplicates */
+function aiChecks(a, v, g){
+  if(!a) return []; const out = [], N = H.N, f = x => X().fmtNum(x), G = N(v.G), W = N(v.W), Hh = Math.round(G * W), I = G + Hh;
+  const inv = a.hoa_don || [];
+  if(!inv.length && v.kind !== 'tu') out.push({k:'bad', t:'Không thấy hóa đơn GTGT trong bộ hồ sơ.'});
+  const sum = k => inv.reduce((s, x) => s + (normV(x[k], 'num') || 0), 0);
+  if(inv.length && G){
+    const c = sum('tien_chua_thue'), t = sum('tien_thue'), tt = sum('tong');
+    out.push(Math.abs(c - G) <= 1 ? {k:'ok', t:`Hóa đơn: tiền chưa thuế ${f(c)} = GTHT`} : {k:'bad', t:`Hóa đơn: tiền chưa thuế ${f(c)} ≠ GTHT ${f(G)}`});
+    if(t) out.push(Math.abs(t - Hh) <= 1 ? {k:'ok', t:`Hóa đơn: tiền thuế ${f(t)} đúng`} : {k:'bad', t:`Hóa đơn: tiền thuế ${f(t)} ≠ ${f(Hh)}`});
+    if(tt) out.push(Math.abs(tt - I) <= 1 ? {k:'ok', t:`Hóa đơn: tổng thanh toán ${f(tt)} = giá trị gồm thuế`} : {k:'bad', t:`Hóa đơn: tổng ${f(tt)} ≠ giá trị gồm thuế ${f(I)}`});
+  }
+  inv.forEach(x => {
+    if(x.mst_mua && alnum(x.mst_mua).replace(/\D/g, '') !== '0100106313') out.push({k:'bad', t:`Hóa đơn ${x.so || ''}: MST người mua ${x.mst_mua} không phải LILAMA (0100106313)`});
+    const want = g ? ((String((A.list('hsttx').find(r => r.sheet === 'ds' && alnum((r.cells || {}).D) === alnum(g.C)) || {cells:{}}).cells.C || '').match(/MST\s*([\d-]{10,14})/) || [])[1] || '') : '';
+    if(want && x.mst_ban) out.push(alnum(x.mst_ban) === alnum(want) ? {k:'ok', t:`Hóa đơn ${x.so || ''}: MST người bán đúng nhà thầu (${want})`} : {k:'bad', t:`Hóa đơn ${x.so || ''}: MST người bán ${x.mst_ban} ≠ MST nhà thầu ${want}`});
+    if(x.ngay && x.ngay > A.today()) out.push({k:'bad', t:`Hóa đơn ${x.so || ''}: ngày ${X().fmtDate(x.ngay)} ở tương lai`});
+    const key = alnum(`${x.ky_hieu || ''}${String(x.so || '').replace(/^0+/, '')}`);
+    const dup = key.length > 4 && A.list('hsttr').find(r => String(r.S || '').split(';').some(s => { const [kh, so] = s.split(/–|-/); return alnum(`${kh || ''}${String(so || '').trim().replace(/^0+/, '')}`) === key; }) && r.id !== v.tgt);
+    if(dup) out.push({k:'bad', t:`Hóa đơn ${x.ky_hieu} – ${x.so} đã có ở dòng “${dup.C || ''}” – có thể nộp trùng`});
+  });
+  (a.tai_lieu || []).filter(d => d.ky === false || d.dong_dau === false).forEach(d => out.push({k:'bad', t:`${d.ten || 'Giấy tờ'}: ${d.ky === false ? 'chưa ký' : ''}${d.ky === false && d.dong_dau === false ? ', ' : ''}${d.dong_dau === false ? 'chưa đóng dấu' : ''}`}));
+  if(a.bang_chu){ const w = X().wordsToNum(noAcc(a.bang_chu)); const n = v.kind === 'tu' ? N(v.F) : I - N(v.J) - N(v.K) - N(v.L); if(w) out.push([n, I].some(x => Math.abs(x - w) <= 1) ? {k:'ok', t:`Bằng chữ trên ĐNTT khớp (${f(w)})`} : {k:'bad', t:`Bằng chữ “${String(a.bang_chu).slice(0, 80)}” = ${f(w)} – không khớp ${f(n)}`}); }
+  if(g){ const want = ((String(((A.list('hsttx').find(r => r.sheet === 'ds' && alnum((r.cells || {}).D) === alnum(g.C)) || {cells:{}}).cells.R) || '').match(/TK[^:]{0,40}:\s*([\d][\d .]{6,22}\d)/) || [])[1] || '').replace(/\D/g, '');
+    const acc = (a.tai_khoan || []).map(t => String(t.so || '').replace(/\D/g, '')).filter(Boolean);
+    if(want && acc.length) out.push(acc.includes(want) ? {k:'ok', t:`Tài khoản thụ hưởng khớp HĐ (${want})`} : {k:'bad', t:`Tài khoản trên hồ sơ (${acc.join(', ')}) khác tài khoản trong HĐ (${want})`}); }
+  return out;
+}
 /* ---------------- dialog ---------------- */
 A.hsttScan = ({sheet = 'vnd'} = {}) => {
   let files = [], pages = null, P = null;
@@ -280,9 +423,9 @@ A.hsttScan = ({sheet = 'vnd'} = {}) => {
     <div class="priv">🔒 <div><b>Bản scan không được lưu ở bất kỳ đâu.</b> Tệp được đọc ngay trong trình duyệt này (nhận dạng chữ chạy trên máy bạn), không tải lên Drive, Google Sheet hay máy chủ. Trang chỉ ghi các số liệu bạn xác nhận vào bảng; tệp bị xóa khỏi bộ nhớ ngay khi đọc xong.</div></div>
     <div class="scanbox" id="sb" style="margin-top:10px"><p style="margin:0 0 8px"><b>Kéo thả bộ HSTT vào đây</b> (ĐNTT, bảng tính giá trị, biên bản nghiệm thu, hóa đơn – PDF hoặc ảnh, nhiều tệp cùng lúc)</p>
       <label class="btn pri">Chọn tệp…<input type="file" id="sf" multiple accept=".pdf,image/*,.xlsx,.xls,.docx" hidden></label></div>
-    <p class="mut" id="ss" style="min-height:1.4em;margin:8px 0 0"></p><div id="sr"></div>`, foot:`<span class="mut" id="sfoot"></span><span style="flex:1"></span><button class="btn" data-x>Đóng</button><button class="btn pri" id="sok" disabled>Ghi vào bảng</button>`});
+    <p class="mut" id="ss" style="min-height:1.4em;margin:8px 0 0"></p><div id="sr"></div>`, foot:`<span class="mut" id="sfoot"></span><span style="flex:1"></span><button class="btn" data-x>Đóng</button><button class="btn pri" id="sok" disabled>Ghi – chờ duyệt</button>`});
   const say = t => { const s = A.$('#ss', m.el); if(s) s.textContent = t; };
-  const wipe = () => { files = []; pages = null; const i = A.$('#sf', m.el); if(i) i.value = ''; dropWorker(); };
+  const wipe = () => { files = []; pages = null; if(P && P.ai === null) P.imgs = []; const i = A.$('#sf', m.el); if(i) i.value = ''; dropWorker(); };
   const origClose = m.close; m.close = () => { wipe(); P = null; origClose(); };
   const watch = setInterval(() => { if(!document.body.contains(m.el)){ clearInterval(watch); wipe(); P = null; } }, 500);
   m.el.addEventListener('click', e => { if(e.target === m.el || e.target.closest('[data-x]')){ wipe(); P = null; } });
@@ -291,13 +434,18 @@ A.hsttScan = ({sheet = 'vnd'} = {}) => {
     A.$('#sb', m.el).hidden = true; A.$('#sr', m.el).innerHTML = '';
     try{
       await A.script(A.V ? 'assets/extract.js?v=' + A.V : 'assets/extract.js'); await A.script(A.V ? 'assets/xcalc.js?v=' + A.V : 'assets/xcalc.js');
+      say('Đang chuẩn bị…'); const sample = await aiSample();
+      OPT = {img:!!sample, twice:!sample};
       pages = await readFiles(files, say);
       say('Đang đối chiếu số liệu…');
       P = A.hsttParse(pages, sheet);
+      if(OPT.twice && pages.some(p => p.text2)) P.second = A.hsttParse(pages.map(p => ({...p, text:p.text2 || p.text})), sheet);
+      P.ai = sample; P.imgs = sample ? pages.map(p => p.img).filter(Boolean).slice(0, 20) : [];
+      pages.forEach(p => { delete p.img; delete p.text2; });
     }catch(e){ console.error(e); say('Không đọc được tệp: ' + (e.message || e)); A.$('#sb', m.el).hidden = false; wipe(); return; }
     const txt = pages.map(p => `— ${p.file} · trang ${p.page}${p.ocr ? ' (OCR)' : ''} —\n${p.text}`).join('\n\n');
     wipe();   // the files and page images are released here; only the recognised text stays until the dialog closes
-    say(`Đã đọc ${P.pages} trang${P.ocr ? ` (${P.ocr} trang nhận dạng từ ảnh)` : ''}. Bản scan đã được xóa khỏi bộ nhớ. Kiểm tra lại số liệu trước khi ghi.`);
+    say(`Đã đọc ${P.pages} trang${P.ocr ? ` (${P.ocr} trang nhận dạng từ ảnh)` : ''}. ${P.ai ? 'AI đang duyệt lại hồ sơ nhiều lần – ảnh trang chỉ giữ trong bộ nhớ tới khi duyệt xong rồi xóa.' : 'Bản scan đã được xóa khỏi bộ nhớ.'} Kiểm tra lại số liệu trước khi ghi.`);
     review(txt);
   };
   const sb = A.$('#sb', m.el);
@@ -309,7 +457,7 @@ A.hsttScan = ({sheet = 'vnd'} = {}) => {
   function review(txt){
     const G = H.groups(sheet);
     const g0 = A.byId('hsttg', P.g);
-    const rowsOf = gid => H.rows(gid);
+    const rowsOf = gid => H.rows(gid, true);
     const au = k => P.auto.has(k) ? 'auto' : '';
     const vnd = sheet === 'vnd';
     A.$('#sr', m.el).innerHTML = `<div class="form" style="margin-top:6px">
@@ -331,14 +479,15 @@ A.hsttScan = ({sheet = 'vnd'} = {}) => {
     </div>
     <div class="row" style="gap:12px;margin-top:10px;flex-wrap:wrap"><div style="flex:1;min-width:280px"><h3>Tính theo công thức của bảng</h3><div id="calc" class="kv" style="margin-top:6px"></div></div>
       <div style="flex:1.4;min-width:300px"><h3>Kiểm tra tự động</h3><ul class="ckl" id="ck"></ul></div></div>
+    <div id="aiw" class="aiw"></div>
     <details style="margin-top:8px"><summary>Văn bản nhận dạng được (chỉ hiện trong hộp này, không lưu)</summary><textarea class="f" readonly style="min-height:180px;font:12px/1.4 ui-monospace,monospace">${esc(txt)}</textarea></details>
     <p class="note">Ô viền xanh là số liệu trang tự đọc được. Độ tin cậy nhận dạng: ${P.conf >= 20 ? 'cao (các số khớp nhau theo công thức)' : P.conf >= 10 ? 'trung bình' : 'thấp – kiểm tra kỹ từng ô'}.</p>`;
     const el = A.$('#sr', m.el);
     const fillTargets = () => {
       const gid = A.$('[name=g]', el).value, sel = A.$('[name=tgt]', el);
       const R = gid ? rowsOf(gid) : []; const lab = A.$('[name=label]', el).value.trim().toLowerCase();
-      const match = R.find(r => (r.C || '').trim().toLowerCase() === lab && !H.N(r.G) && !H.N(r.F));
-      sel.innerHTML = `<option value="">+ Thêm dòng mới</option>` + R.map(r => `<option value="${esc(r.id)}" ${match && match.id === r.id ? 'selected' : ''}>${esc((r.C || '') + (H.N(r.G) || H.N(r.F) ? ' (đã có số liệu – ghi đè)' : ' (trống)'))}</option>`).join('');
+      const match = R.find(r => (r.C || '').trim().toLowerCase() === lab && (r.pend || (!H.N(r.G) && !H.N(r.F)))) || R.find(r => (r.C || '').trim().toLowerCase() === lab);
+      sel.innerHTML = `<option value="">+ Thêm dòng mới</option>` + R.map(r => `<option value="${esc(r.id)}" ${match && match.id === r.id ? 'selected' : ''}>${esc((r.C || '') + (r.pend ? ' (đang chờ duyệt – thay bản nháp)' : H.N(r.G) || H.N(r.F) ? ' (đã duyệt – chỉ ghi đề xuất sửa, chờ duyệt)' : ' (trống)'))}</option>`).join('');
     };
     const read = () => { const f = A.formData(el); const n = s => { const v = X().parseNum(s); return v === null ? '' : v; };
       return {g:f.g, tgt:f.tgt, label:f.label, D:f.D, kind:P.kind, F:n(f.F || ''), G:n(f.G || ''), W:f.W !== undefined ? (parseFloat(String(f.W).replace(',', '.')) || 0) / (/%/.test(f.W) || parseFloat(f.W) >= 1 ? 100 : 1) : '', J:n(f.J || ''), K:n(f.K || ''), L:n(f.L || ''),
@@ -350,13 +499,82 @@ A.hsttScan = ({sheet = 'vnd'} = {}) => {
       A.$('#calc', el).innerHTML = v.kind === 'tu' ? `<div>Đề nghị tạm ứng (N)</div><div><b>${fm(n)}</b></div>` : `<div>Thuế GTGT (H)</div><div>${fm(Hh)}</div><div>Gồm thuế (I)</div><div>${fm(I)}</div><div>Đề nghị TT (N)</div><div><b>${fm(n)}</b></div><div>Bằng chữ</div><div><small>${esc(X().words(n))}</small></div>`;
       A.$('#calc', el).innerHTML += `<div>Hạn thanh toán (P)</div><div>${due ? `<b>${X().fmtDate(due)}</b> <small>(${esc(H.ruleText(H.rule({}, g).t, H.rule({}, g).n))})</small>` : '—'}</div>`;
       const Pc = {...P, ...v, Hseen:P.Hseen, Iseen:P.Iseen, Nseen:P.Nseen};
-      A.$('#ck', el).innerHTML = checks(Pc, g).map(c => `<li class="${c.k}">${c.k === 'ok' ? '✓' : c.k === 'bad' ? '⚠' : 'ℹ'} ${esc(c.t)}</li>`).join('') || '<li>—</li>';
-      A.$('#sok', m.el).disabled = !v.g;
-      A.$('#sfoot', m.el).textContent = v.g ? '' : 'Chọn hợp đồng để ghi.';
+      const miss = A.hsttMissing ? A.hsttMissing({...v, C:v.label, sheet, T:isIso(v.inv) ? 1 : '', U:isIso(v.inv) ? 1 : '', V:isIso(v.inv) ? 1 : ''}) : [];
+      const np = nextPeriod(g), per = np && v.D && v.D.trim() !== np.text ? [{k:'info', t:`Đợt trước: “${np.after}” → đợt này dự kiến “${np.text}”, hồ sơ ghi “${v.D}” – kiểm tra kỳ thanh toán`}] : [];
+      A.$('#ck', el).innerHTML = [...miss.map(t => ({k:'bad', t:'Thiếu: ' + t + ' – phải bổ sung trước khi duyệt'})), ...per, ...checks(Pc, g), ...aiChecks(aiRes, v, g)].map(c => `<li class="${c.k}">${c.k === 'ok' ? '✓' : c.k === 'bad' ? '⚠' : 'ℹ'} ${esc(c.t)}</li>`).join('') || '<li>—</li>';
+      const bad = verdict.filter(x => x.st === 'bad').length, ack = A.$('#aiack', el);
+      A.$('#sok', m.el).disabled = !v.g || busy || (bad > 0 && !(ack && ack.checked));
+      A.$('#sfoot', m.el).textContent = !v.g ? 'Chọn hợp đồng để ghi.' : busy ? 'Đang duyệt lại hồ sơ…' : bad && !(ack && ack.checked) ? `Còn ${bad} ô các lần đọc không khớp – kiểm tra rồi đánh dấu “Đã kiểm tra”.` : '';
     };
+    const touched = new Set(); let busy = false, aiRes = null, verdict = [];
+    { const np = nextPeriod(A.byId('hsttg', A.$('[name=g]', el).value)); const Di = A.$('[name=D]', el);
+      if(np && Di && Di.value.trim() !== np.text){ P.periodHint = np; if(!Di.value.trim() || !/kỳ/i.test(Di.value) && /kỳ/i.test(np.text)) Di.value = np.text; } }
     fillTargets(); recalc();
-    el.addEventListener('input', recalc); el.addEventListener('change', e => { if(e.target.name === 'g' || e.target.name === 'label') fillTargets(); recalc(); });
+    el.addEventListener('input', e => { if(e.target.name) touched.add(e.target.name); recalc(); }); el.addEventListener('change', e => { if(e.target.name === 'g' || e.target.name === 'label') fillTargets(); recalc(); });
     el.addEventListener('click', e => { const d = e.target.closest('[data-d]'); if(d){ e.preventDefault(); A.$('[name=O]', el).value = X().fmtDate(d.dataset.d); recalc(); } });
+    const apply = (D) => {
+      verdict = D;
+      const put = (name, val) => { const i = A.$(`[name=${name}]`, el); if(i && !touched.has(name) && val !== '' && val !== null && val !== undefined) i.value = val; };
+      D.forEach(x => { const lab = (A.$(`[name=${x.f}]`, el) || {}).closest ? A.$(`[name=${x.f}]`, el).closest('.fl') : null; if(lab){ lab.classList.remove('rv-ok', 'rv-warn', 'rv-bad'); if(x.st !== 'none') lab.classList.add('rv-' + x.st); lab.title = x.why; }
+        if(x.st === 'none') return; const v = x.val;
+        if(x.f === 'ct'){ const g = H.groups(sheet).find(g => alnum(g.C) === alnum(v)); if(g && !touched.has('g')){ A.$('[name=g]', el).value = g.id; fillTargets(); } }
+        else if(x.f === 'Hs') P.Hseen = normV(v, 'num'); else if(x.f === 'Is') P.Iseen = normV(v, 'num'); else if(x.f === 'Ns') P.Nseen = normV(v, 'num');
+        else if(x.k === 'num' || x.k === 'num0') put(x.f, normV(v, x.k) ? X().fmtNum(normV(v, x.k)) : '');
+        else if(x.k === 'rate') put(x.f, Math.round(normV(v, 'rate') * 100) + '%');
+        else if(x.k === 'date') put(x.f, X().fmtDate(v));
+        else if(x.f === 'label'){ put('label', v); fillTargets(); }
+        else put(x.f, v); });
+      recalc();
+    };
+    const table = (R, D) => {
+      const a = aiRes, f = v => v === null || v === undefined || v === '' ? '—' : esc(typeof v === 'number' ? X().fmtNum(v) : String(v));
+      const sym = {ok:'✓', warn:'!', bad:'✗', none:'–'};
+      let h = `<h3>Duyệt hồ sơ ${R.length} lần đọc độc lập</h3><div class="scroll"><table class="stack rvt"><thead><tr><th>Thông tin</th>${R.map(r => `<th>${esc(r.name)}</th>`).join('')}<th>Kết luận</th></tr></thead><tbody>${D.map(x => `<tr class="rv-${x.st}"><td><b>${esc(x.l)}</b></td>${x.vals.map(v => `<td>${v === undefined ? '<span class="mut">·</span>' : esc(showV(normV(v, x.k) === '' ? '' : x.k === 'inv' || x.k === 'text' || x.k === 'code' ? v : normV(v, x.k), x.k))}</td>`).join('')}<td><span class="rvs">${sym[x.st]}</span> ${esc(x.why)}</td></tr>`).join('')}</tbody></table></div>`;
+      if(a){
+        if((a.hoa_don || []).length) h += `<h3 style="margin-top:10px">Hóa đơn (${a.hoa_don.length})</h3><div class="scroll"><table class="stack rvt"><thead><tr><th>Ký hiệu – số</th><th>Ngày</th><th>MST bán / mua</th><th>Chưa thuế</th><th>Thuế suất</th><th>Tiền thuế</th><th>Tổng</th><th>Mã CQT</th></tr></thead><tbody>${a.hoa_don.map(x => `<tr><td><b>${f(x.ky_hieu)} – ${f(x.so)}</b></td><td>${x.ngay ? esc(X().fmtDate(x.ngay)) : '—'}</td><td><small>${f(x.mst_ban)}<br>${f(x.mst_mua)}</small></td><td class="num">${f(x.tien_chua_thue)}</td><td>${x.thue_suat !== null && x.thue_suat !== undefined ? Math.round(normV(x.thue_suat, 'rate') * 100) + '%' : '—'}</td><td class="num">${f(x.tien_thue)}</td><td class="num"><b>${f(x.tong)}</b></td><td><small>${f(x.ma_cqt)}</small></td></tr>`).join('')}</tbody></table></div>`;
+        if((a.tai_lieu || []).length) h += `<h3 style="margin-top:10px">Giấy tờ trong bộ hồ sơ (${a.tai_lieu.length})</h3><ul class="ckl">${a.tai_lieu.map(d => `<li class="${d.ky === false || d.dong_dau === false ? 'bad' : 'ok'}">${d.ky === false || d.dong_dau === false ? '⚠' : '✓'} <b>${f(d.ten)}</b>${d.so_ngay ? ' · ' + f(d.so_ngay) : ''}${d.trang ? ' · tr. ' + f(d.trang) : ''} · ${d.ky === false ? 'chưa ký' : 'có chữ ký'}, ${d.dong_dau === false ? 'chưa đóng dấu' : 'có dấu'}${d.ghi_chu ? ' – ' + f(d.ghi_chu) : ''}</li>`).join('')}</ul>`;
+        if((a.khong_doc_ro || []).length) h += `<h3 style="margin-top:10px">Chỗ AI không đọc rõ</h3><ul class="ckl">${a.khong_doc_ro.map(t => `<li class="info">ℹ ${f(t)}</li>`).join('')}</ul>`;
+      }
+      const bad = D.filter(x => x.st === 'bad').length;
+      if(bad) h += `<label class="ack"><input type="checkbox" id="aiack"> Tôi đã đối chiếu ${bad} ô đánh dấu ✗ với bản giấy và sửa lại cho đúng</label>`;
+      return h;
+    };
+    const reviewAll = async () => {
+      const box = A.$('#aiw', el); const reads = [{name:'Nhận dạng chữ', ai:false, v:Object.fromEntries(FIELDS.map(([f, , , g]) => [f, g(P)]))}];
+      if(P.second) reads.push({name:'Nhận dạng chữ – lần 2', ai:false, v:Object.fromEntries(FIELDS.map(([f, , , g]) => [f, g(P.second)]))});
+      if(!P.ai || !P.imgs.length){ P.reviewBy = P.second ? 'OCR ×2' : 'OCR'; const D = decide(reads); apply(D); box.innerHTML = table(reads, D) + `<p class="note">${P.ai ? '' : 'Trang này không gọi được AI (chỉ có trong bản web mở trên Claude), nên hồ sơ được nhận dạng chữ hai lần độc lập để đối chiếu.'}</p>`; bindAck(); return; }
+      busy = true; recalc();
+      const prog = t => { box.innerHTML = `<div class="aiprog"><span class="spin"></span> ${esc(t)}</div>`; };
+      try{
+        prog(`AI đọc lần 1 và lần 2 (độc lập) – ${P.imgs.length} trang…`);
+        const [a1, a2] = await Promise.all([aiAsk(P.ai, aiPrompt(1, P.imgs.length), P.imgs), aiAsk(P.ai, aiPrompt(2, P.imgs.length), P.imgs)]);
+        aiRes = a1;
+        reads.push({name:'AI – lần 1', ai:true, v:Object.fromEntries(FIELDS.map(([f, , get]) => [f, get(a1 || {})]))}, {name:'AI – lần 2', ai:true, v:Object.fromEntries(FIELDS.map(([f, , get]) => [f, get(a2 || {})]))});
+        let D = decide(reads); const odd = D.filter(x => x.st === 'bad' || x.st === 'warn');
+        if(odd.length){
+          prog(`AI đọc lần 3 – soát lại ${odd.length} chỗ chưa khớp: ${odd.map(x => x.l).join(', ')}…`);
+          const ask = odd.map(x => `- ${x.f} (${x.l}): các lần đọc trước cho ${[...new Set(x.vals.filter(v => v !== undefined && v !== null && v !== '').map(v => typeof v === 'number' ? String(v) : JSON.stringify(v)))].join(' | ') || 'không thấy'}`).join('\n');
+          const a3 = await aiAsk(P.ai, `Bạn là cán bộ kiểm soát hồ sơ thanh toán của LILAMA. Ảnh đính kèm là các trang của một bộ HSTT nhà thầu phụ. Các lần đọc trước KHÔNG khớp nhau ở những chỗ sau:
+${ask}
+Hãy tìm đúng chỗ đó trên ảnh, đọc lại thật chậm từng chữ số (đối chiếu cả số bằng chữ, bảng tính và hóa đơn), rồi trả về JSON {"<mã>": {"gia_tri": <giá trị đúng như in, số nguyên VND không dấu chấm; thuế suất dạng 0.08; ngày YYYY-MM-DD; hóa đơn dạng "KÝ HIỆU – SỐ", nhiều hóa đơn cách nhau "; "; đợt dạng "Đợt 8">, "trang": <số trang>, "thay_tren_giay": "<chép nguyên văn dòng nhìn thấy>"}} cho đúng các mã đã nêu. Không thấy thì gia_tri là null. Chỉ trả về JSON.`, P.imgs);
+          reads.push({name:'AI – lần 3 (soát chỗ lệch)', ai:true, v:Object.fromEntries(odd.filter(x => a3 && a3[x.f]).map(x => [x.f, a3[x.f].gia_tri]))});
+          D = decide(reads);
+        }
+        P.reviewBy = `AI ×${reads.filter(r => r.ai).length}${P.ocr ? ' + OCR' : ''}`;
+        apply(D);
+        const putIf = (n, v) => { const i = A.$(`[name=${n}]`, el); if(i && v && !touched.has(n)) i.value = v; };
+        if(a1 && /^\d{4}-\d{2}-\d{2}$/.test(a1.ngay_nhan_ho_so || '')) putIf('O', X().fmtDate(a1.ngay_nhan_ho_so));
+        if(a1 && a1.ky){ const dd = x => (String(x || '').match(/\d{1,2}\/\d{1,2}(?:\/20\d{2})?/g) || []).map(t => t.split('/').map(n => +n).join('/')).join(' '); const hint = P.periodHint;
+          if(hint && dd(hint.text) && dd(hint.text) === dd(a1.ky)) putIf('D', hint.text);   // same period, written the way this contract writes it
+          else putIf('D', `${(a1.noi_dung || '').replace(/\s*(kỳ|tháng).*$/i, '').trim() || (hint ? hint.text.replace(/\s*(kỳ|tháng).*$/i, '') : '')} ${/^(kỳ|tháng)/i.test(String(a1.ky).trim()) ? '' : /^\d{1,2}\/20\d{2}$/.test(String(a1.ky).trim()) ? 'tháng ' : 'kỳ '}${String(a1.ky).trim()}`.trim()); }
+        if(a1 && a1.dntt_so && !(A.$('[name=AA]', el) || {}).value) putIf('AA', a1.dntt_so);
+        recalc(); box.innerHTML = table(reads, D); bindAck();
+      }catch(e){ console.error(e); P.reviewBy = 'OCR'; const D = decide(reads); apply(D);
+        box.innerHTML = `<p class="bad">⚠ AI không duyệt được (${esc(e.message || e.code || e)}). Chỉ có kết quả nhận dạng chữ – kiểm tra kỹ từng ô với bản giấy.</p>` + table(reads, D); bindAck(); }
+      finally{ P.imgs = []; P.ai = null; busy = false; recalc(); say('Đã duyệt xong. Ảnh các trang đã được xóa khỏi bộ nhớ – không lưu ở đâu.'); }
+    };
+    const bindAck = () => { const a = A.$('#aiack', el); if(a) a.onchange = recalc; };
+    reviewAll();
     A.$('#sok', m.el).onclick = async () => {
       const v = read(), g = A.byId('hsttg', v.g); if(!g) return;
       const ck = checks({...P, ...v}, g).filter(c => c.k !== 'ok').map(c => (c.k === 'bad' ? '⚠ ' : 'ℹ ') + c.t);
@@ -364,18 +582,22 @@ A.hsttScan = ({sheet = 'vnd'} = {}) => {
       if(v.kind === 'tu') data.F = v.F; else { data.G = v.G; data.J = v.J; data.K = v.K; data.L = v.L; if(sheet === 'vnd') data.W = v.W; }
       if(sheet === 'vnd'){ data.S = v.S; if(isIso(v.inv)){ const [y, mo, d] = v.inv.split('-').map(Number); data.T = d; data.U = mo; data.V = y; } }
       Object.keys(data).forEach(k => { if(data[k] === '' && k !== 'O') delete data[k]; });
+      if(aiRes || verdict.length) data.scan = {at:new Date().toISOString(), by:P.reviewBy || '', fields:Object.fromEntries(verdict.map(x => [x.f, x.st])), ...(aiRes ? {invoices:(aiRes.hoa_don || []).slice(0, 10), docs:(aiRes.tai_lieu || []).slice(0, 30), unclear:(aiRes.khong_doc_ro || []).slice(0, 20), period:aiRes.ky || '', dntt:aiRes.dntt_so || '', dnttDate:aiRes.dntt_ngay || ''} : {})};
       const w = await A.hsttWho(); const at = new Date().toISOString();
       try{
-        let id = v.tgt, old = id ? A.byId('hsttr', id) : null;
-        if(id){ await A.patch('hsttr', id, data); }
-        else { const R = rowsOf(g.id); const ord = (R.length ? Math.max(...R.map(r => r.ord || 0)) : 0) + 10; const tuR = R.find(r => r.kind === v.kind && r.pt);
-          id = await A.save('hsttr', null, {...data, sheet, g:g.id, kind:v.kind, ord, ...(tuR ? {pt:tuR.pt, pn:tuR.pn} : {})}); }
+        let id = v.tgt, old = id ? A.byId('hsttr', id) : null, asProp = false;
+        const filled = o => o && ['G', 'F', 'J', 'K', 'L', 'S', 'O'].some(k => o[k] !== '' && o[k] !== undefined && o[k] !== null);
+        // nothing read from a scan goes into the figures directly: a new row waits as “chờ duyệt”, a row already approved only gets a proposal
+        if(id && old && !old.pend && filled(old)){ asProp = true; await A.patch('hsttr', id, {prop:{...data, by:w, at}, pendBy:w, pendAt:at}); }
+        else if(id){ await A.patch('hsttr', id, {...data, pend:true, scanNew:old ? !!old.scanNew : false, pendBy:w, pendAt:at}); }
+        else { const R = H.rows(g.id, true); const ord = (R.length ? Math.max(...R.map(r => r.ord || 0)) : 0) + 10; const tuR = R.find(r => r.kind === v.kind && r.pt);
+          id = await A.save('hsttr', null, {...data, sheet, g:g.id, kind:v.kind, ord, pend:true, scanNew:true, pendBy:w, pendAt:at, ...(tuR ? {pt:tuR.pt, pn:tuR.pn} : {})}); }
         const label = `${g.B || g.C} – ${data.C}`;
-        const logs = Object.entries(data).filter(([k]) => k !== 'chk').map(([k, val]) => ({at, who:w, sheet, path:'hsttr/' + id, field:k, cell:k, label, old:old ? (old[k] ?? '') : '', new:val, src:'scan'}));
+        const logs = (asProp ? [['(đề xuất)', 'Đề xuất sửa từ scan – chờ duyệt']] : Object.entries(data).filter(([k]) => k !== 'chk' && k !== 'scan')).map(([k, val]) => ({at, who:w, sheet, path:'hsttr/' + id, field:k, cell:k, label, old:old ? (old[k] ?? '') : '', new:val, src:'scan', via:P.reviewBy || 'OCR'}));
         if(A.db.setMany) await A.db.setMany(logs.map(l => ({path:'hsttlog/' + A.uid(), data:{...l, updatedAt:at}}))); else for(const l of logs) await A.save('hsttlog', null, l);
         P = null; const box = A.$('#sr', m.el); if(box) box.innerHTML = '';
         origClose(); wipe();
-        A.toast(`Đã ghi ${label} vào bảng. Bản scan không được lưu – đã xóa khỏi bộ nhớ.`, 4500);
+        A.toast(`Đã ghi ${label} ở trạng thái CHỜ DUYỆT${asProp ? ' (đề xuất sửa – số cũ giữ nguyên)' : ''}: chưa tính vào số liệu cho tới khi có người đối chiếu bản gốc và bấm Duyệt. Bản scan không được lưu.`, 6000);
         setTimeout(() => A.hsttFocus && A.hsttFocus(sheet, g.id, id), 400);
       }catch(e){ console.error(e); A.toast('Không ghi được: ' + (e.message || e)); }
     };

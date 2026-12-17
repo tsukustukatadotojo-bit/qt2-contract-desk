@@ -69,6 +69,7 @@ const H = A.hstt = {
     out.N = r.oN !== undefined && r.oN !== '' ? N(r.oN) : tu ? N(r.F) : N(out.I) - N(r.J) - N(r.K) - N(r.L);
     out.P = r.oP || (r.O ? H.due(r, g, r.O) : '');
     const s = H.status(out.N, r.R, out.P, r.Q, today); out.X = s.t; out.st = s.k;
+    if(r.pend){ out.X = 'Chờ duyệt – chưa tính'; out.st = 'pend'; }
     return out;
   },
   /* =IF(N=0,"",IF(R<>"","Đã thanh toán",IF(P="",IF(Q<>"","Đã phê duyệt – thiếu ngày trình HS","Chưa xác nhận HSTT"),IF(P>=TODAY(),…,"Quá hạn n ngày"…)))) */
@@ -81,7 +82,8 @@ const H = A.hstt = {
     return {t:`Quá hạn ${-d} ngày${appr ? ' (đã phê duyệt)' : ''}`, k:'over'};
   },
   groups(sheet){ return A.list('hsttg').filter(g => g.sheet === sheet).sort((a, b) => (a.ord || 0) - (b.ord || 0)); },
-  rows(gid){ return A.list('hsttr').filter(r => r.g === gid).sort((a, b) => (a.ord || 0) - (b.ord || 0)); },
+  /* rows read from a scan wait for a reviewer (pend) and count nowhere until approved; pass all=true to list them too */
+  rows(gid, all){ return A.list('hsttr').filter(r => r.g === gid && (all || !r.pend)).sort((a, b) => (a.ord || 0) - (b.ord || 0)); },
   sum(gid){
     const t = {F:0, G:0, H:0, I:0, J:0, K:0, L:0, M:0, N:0, O:0, adv:0, rec:0, paid:0}; const g = A.byId('hsttg', gid);
     H.rows(gid).forEach(r => { const c = H.calc(r, g); const usd = r.sheet === 'usd';
@@ -109,7 +111,9 @@ A.extAlerts = win => {
   const out = prev ? prev(win) : [];
   if(!A.list('hsttr').length) return out;
   const G = {}; A.list('hsttg').forEach(g => G[g.id] = g); const today = A.today(), view = A.hsttRoute();
-  A.list('hsttr').forEach(r => { const g = G[r.g]; if(!g) return; const c = H.calc(r, g); const due = r.sheet === 'usd' ? c.Q : c.P;
+  A.list('hsttr').forEach(r => { const g = G[r.g]; if(!g) return;
+    if(r.pend || r.prop){ out.push({due:A.today(), view, ref:'HSTT NTP', sub:'Thanh toán NTP', pages:['ntp'], lvl:'soon', title:`HSTT nạp từ scan chờ duyệt: ${g.B || g.C || ''} – ${r.C || ''}`}); if(r.pend) return; }
+    const c = H.calc(r, g); const due = r.sheet === 'usd' ? c.Q : c.P;
     const who = `${g.B || g.C || ''} – ${r.C || ''}`, base = {due, view, ref:'HSTT NTP', sub:'Thanh toán NTP', pages:['ntp']};
     if(c.st === 'over') out.push({...base, lvl:'over', title:`Quá hạn thanh toán cho NTP: ${who}`});
     else if((c.st === 'ok' || c.st === 'appr') && due && A.diff(today, due) <= 5) out.push({...base, lvl:'soon', title:`Sắp đến hạn thanh toán cho NTP: ${who}`}); });
@@ -145,7 +149,7 @@ A.list = name => {
   const R = baseList('hsttr'), G = baseList('hsttg'), X = baseList('hsttx'), J = baseList('jvsec'), day = A.today();
   if(!G.length && !J.length) return L;
   if(memo.L === L && memo.R === R && memo.G === G && memo.X === X && memo.J === J && memo.day === day) return memo.out;
-  const byG = {}; R.forEach(r => (byG[r.g] = byG[r.g] || []).push(r)); Object.values(byG).forEach(a => a.sort((x, y) => (x.ord || 0) - (y.ord || 0)));
+  const byG = {}; R.filter(r => !r.pend).forEach(r => (byG[r.g] = byG[r.g] || []).push(r)); Object.values(byG).forEach(a => a.sort((x, y) => (x.ord || 0) - (y.ord || 0)));
   const gi = new Map(G.filter(g => g.sheet === 'vnd' && g.C).map(g => [nk(g.C), g]));
   const lil = J.filter(s => s.member === 'LILAMA');
   const out = L.map(c => {
@@ -223,5 +227,19 @@ async function tidy(){
     await A.setCfg({hsttTidy:MIG});
   }catch(e){ console.warn('hstt tidy', e); migDone = false; }
 }
-A.onChange(() => { if(A.dbState === 'ok' && !migDone) setTimeout(tidy, 4000); });
+/* rows already written straight from a scan before the review step existed go back to “chờ duyệt” */
+const PEND = 'hstt-pend-20261217'; let pendDone = false;
+async function pendMig(){
+  if(pendDone || !A.db || A.canWrite === false || A.dbState !== 'ok' || (A.cfg || {}).hsttPend === PEND || !A.list('hsttr').length) return;
+  pendDone = true; const now = new Date().toISOString(), L = A.list('hsttlog'), byPath = {};
+  L.forEach(l => { if(l.path) (byPath[l.path] = byPath[l.path] || []).push(l); });
+  const hit = baseList('hsttr').filter(r => !r.pend && !r.appr && (byPath['hsttr/' + r.id] || []).some(l => l.src === 'scan'));
+  try{
+    for(const r of hit){ const ls = byPath['hsttr/' + r.id]; const fresh = ls.every(l => l.src === 'scan' && (l.old === '' || l.old === undefined || l.old === null));
+      await A.patch('hsttr', r.id, {pend:true, scanNew:fresh, pendAt:now, pendBy:(ls.find(l => l.src === 'scan') || {}).who || ''}); }
+    if(hit.length) await A.save('hsttlog', null, {at:now, who:'Web (kiểm soát dữ liệu)', sheet:'vnd', path:'', field:'(dữ liệu)', label:'Đưa HSTT nạp từ scan về chờ duyệt', old:'', new:`${hit.length} dòng nạp từ scan chưa ai duyệt → “Chờ duyệt”, không tính vào số liệu cho tới khi duyệt: ${hit.map(r => (A.byId('hsttg', r.g) || {}).B + ' – ' + (r.C || '')).join(', ')}`, src:'edit'});
+    await A.setCfg({hsttPend:PEND});
+  }catch(e){ console.warn('hstt pend', e); pendDone = false; }
+}
+A.onChange(() => { if(A.dbState === 'ok' && !migDone) setTimeout(tidy, 4000); if(A.dbState === 'ok' && !pendDone) setTimeout(pendMig, 5000); });
 }

@@ -283,3 +283,24 @@ table.tbl.hist{font-size:13px}table.tbl.hist td{vertical-align:top}
 @media(max-width:820px){.xwrap{height:calc(100vh - 240px)}.xtools input.f.sm{width:150px}}
 .colhide{display:none!important}
 .cline{display:flex;align-items:center;gap:10px;padding:10px 14px}
+/* review gate for scanned HSTT */
+.pendbar{margin:8px 0;padding:10px 12px;border:1px solid #d97706;border-left:5px solid #d97706;border-radius:8px;background:#fff7e6;font-size:13px;line-height:1.7}
+.pendbar .btn{margin:2px 4px 2px 0}
+table.xl tr.s-pend td{background:repeating-linear-gradient(135deg,#fff7e6 0 8px,#fff1d6 8px 16px)!important;font-style:italic;color:#7c4a03}
+table.xl td.st-pend{color:#b45309!important;font-weight:700}
+/* multi-pass review of a scanned HSTT */
+.aiw{margin-top:12px}
+.aiw h3{margin:6px 0}
+.aiprog{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--acc,#2563eb) 8%,transparent);font-size:13px}
+.aiprog .spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:rvspin .8s linear infinite}
+@keyframes rvspin{to{transform:rotate(360deg)}}
+table.rvt td,table.rvt th{font-size:12px;padding:4px 8px;white-space:nowrap}
+table.rvt tr.rv-ok td:last-child{color:#15803d}
+table.rvt tr.rv-warn td{background:#fff7e6}
+table.rvt tr.rv-bad td{background:#fde8e8}
+table.rvt tr.rv-bad td:last-child{color:#b91c1c;font-weight:600}
+.rvs{display:inline-block;width:16px;text-align:center;font-weight:700}
+.fl.rv-ok .f{border-color:#16a34a;box-shadow:0 0 0 2px #16a34a22}
+.fl.rv-warn .f{border-color:#d97706;box-shadow:0 0 0 2px #d9770622}
+.fl.rv-bad .f{border-color:#dc2626;box-shadow:0 0 0 2px #dc262633;background:#fff5f5}
+.ack{display:flex;gap:8px;align-items:center;margin-top:10px;padding:8px 10px;border:1px solid #dc2626;border-radius:8px;background:#fff5f5;font-weight:600}

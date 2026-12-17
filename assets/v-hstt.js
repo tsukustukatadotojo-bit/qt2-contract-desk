@@ -53,6 +53,101 @@ async function who(){
 }
 A.hsttWho = who;
 
+/* ---------------- review gate: nothing read from a scan counts until a person checks it against the paper ---------------- */
+const INVRE = /^\s*[0-9A-Z]{5,9}\s*[–-]\s*\d{1,8}\s*$/i;
+const pendList = () => A.list('hsttr').filter(r => (r.pend || r.prop) && A.byId('hsttg', r.g)).sort((a, b) => String(a.pendAt || a.updatedAt || '').localeCompare(String(b.pendAt || b.updatedAt || '')));
+function missing(v){
+  const out = [], N = H.N;
+  if(!String(v.C || '').trim()) out.push('Tên đợt (cột C)');
+  if(!String(v.D || '').trim()) out.push('Nội dung thanh toán (cột D)');
+  if(v.kind === 'tu'){ if(!N(v.F)) out.push('Giá trị tạm ứng (F)'); }
+  else { if(!N(v.G)) out.push('GTHT chưa thuế (G)'); if(v.sheet === 'vnd' && (v.W === '' || v.W === undefined || v.W === null)) out.push('Thuế suất (W)');
+    const S = String(v.S || '').split(';').map(x => x.trim()).filter(Boolean);
+    if(v.sheet === 'vnd'){ if(!S.length) out.push('Hóa đơn – ký hiệu và số (S)'); else if(!S.every(x => INVRE.test(x))) out.push('Hóa đơn phải đủ cả ký hiệu và số, dạng “1C26TTT – 00000183”'); if(!(v.T && v.U && v.V)) out.push('Ngày hóa đơn'); } }
+  if(!isIso(v.O)) out.push('Ngày nhận / xác nhận HSTT (O) – theo dấu đến / ký nhận trên hồ sơ');
+  return out;
+}
+A.hsttMissing = v => missing(v);
+A.hsttApprove = async id => {
+  const r0 = A.byId('hsttr', id); if(!r0) return; const g = A.byId('hsttg', r0.g); if(!g) return;
+  const r = {...r0, ...(r0.prop || {})}, sc = r0.scan || (r0.prop && r0.prop.scan) || {}, f = v => v === '' || v == null ? '' : typeof v === 'number' ? XC().fmtNum(v) : String(v);
+  const invDate = r.T && r.U && r.V ? `${String(r.T).padStart(2, '0')}/${String(r.U).padStart(2, '0')}/${r.V}` : '';
+  const st = sc.fields || {}, mark = k => st[k] === 'bad' ? 'rv-bad' : st[k] === 'warn' ? 'rv-warn' : st[k] === 'ok' ? 'rv-ok' : '';
+  const tu = r.kind === 'tu', vnd = r.sheet === 'vnd';
+  const me = await who();
+  const m = A.modal({title:`Duyệt HSTT nạp từ scan – ${g.B || g.C} – ${r.C || ''}`, wide:true, body:`
+    <p class="note" style="margin-top:0">${r0.prop ? 'Bản scan đề xuất <b>sửa</b> số liệu của dòng đã có. Số cũ giữ nguyên cho tới khi bạn duyệt.' : 'Dòng này được tạo từ bản scan và <b>chưa được tính</b> vào tổng, hạn thanh toán, cảnh báo hay các trang khác cho tới khi duyệt.'} Người nạp: <b>${esc(r0.pendBy || (r0.prop || {}).by || '—')}</b>${r0.pendAt ? ' · ' + esc(XC().fmtDate(String(r0.pendAt).slice(0, 10))) : ''}${sc.by ? ' · Đã đọc: ' + esc(sc.by) : ''}</p>
+    <div class="form" id="apf">
+      <label class="fl"><span>Đợt (C)</span><input class="f" name="C" value="${esc(r.C || '')}"></label>
+      <label class="fl w2"><span>Nội dung thanh toán (D)</span><input class="f" name="D" value="${esc(r.D || '')}"></label>
+      ${tu ? `<label class="fl ${mark('F')}"><span>Giá trị tạm ứng (F)</span><input class="f" name="F" value="${esc(f(r.F))}"></label>` : `
+      <label class="fl ${mark('G')}"><span>GTHT chưa thuế (G)</span><input class="f" name="G" value="${esc(f(r.G))}"></label>
+      ${vnd ? `<label class="fl ${mark('W')}"><span>Thuế suất (W)</span><input class="f" name="W" value="${r.W === '' || r.W == null ? '' : Math.round(r.W * 100) + '%'}"></label>` : ''}
+      <label class="fl ${mark('J')}"><span>Giữ lại (J)</span><input class="f" name="J" value="${esc(f(r.J))}"></label>
+      <label class="fl ${mark('K')}"><span>Thu hồi tạm ứng (K)</span><input class="f" name="K" value="${esc(f(r.K))}"></label>
+      <label class="fl ${mark('L')}"><span>Khấu trừ (L)</span><input class="f" name="L" value="${esc(f(r.L))}"></label>`}
+      <label class="fl"><span>Ngày nhận / xác nhận HSTT (O)</span><input class="f" name="O" value="${esc(isIso(r.O) ? XC().fmtDate(r.O) : '')}" placeholder="dd/mm/yyyy"></label>
+      ${vnd && !tu ? `<label class="fl ${mark('S')}"><span>Hóa đơn – ký hiệu – số (S)</span><input class="f" name="S" value="${esc(r.S || '')}" placeholder="1C26TTT – 00000183"></label>
+      <label class="fl ${mark('inv')}"><span>Ngày hóa đơn</span><input class="f" name="inv" value="${esc(invDate)}" placeholder="dd/mm/yyyy"></label>` : ''}
+      <label class="fl ${mark('AA')}"><span>Số ĐNTT</span><input class="f" name="AA" value="${esc(r.AA || '')}"></label>
+    </div>
+    <div class="row" style="gap:12px;margin-top:10px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h3>Tính theo công thức</h3><div class="kv" id="apc"></div></div>
+      <div style="flex:1.3;min-width:280px"><h3>Còn thiếu / cần xem</h3><ul class="ckl" id="apm"></ul></div></div>
+    ${(sc.invoices || []).length ? `<h3 style="margin-top:8px">Hóa đơn đọc được từ scan</h3><ul class="ckl">${sc.invoices.map(x => `<li class="info">${esc(`${x.ky_hieu || ''} – ${x.so || ''}`)} · ${esc(x.ngay ? XC().fmtDate(x.ngay) : '')} · chưa thuế ${esc(f(x.tien_chua_thue))} · thuế ${esc(f(x.tien_thue))} · tổng ${esc(f(x.tong))}</li>`).join('')}</ul>` : ''}
+    ${(sc.docs || []).length ? `<h3 style="margin-top:8px">Giấy tờ trong bộ hồ sơ</h3><ul class="ckl">${sc.docs.map(d => `<li class="${d.ky === false || d.dong_dau === false ? 'bad' : 'ok'}">${d.ky === false || d.dong_dau === false ? '⚠' : '✓'} ${esc(d.ten || '')}${d.so_ngay ? ' · ' + esc(d.so_ngay) : ''} · ${d.ky === false ? 'chưa ký' : 'có ký'}, ${d.dong_dau === false ? 'chưa đóng dấu' : 'có dấu'}</li>`).join('')}</ul>` : ''}
+    ${(sc.unclear || []).length ? `<h3 style="margin-top:8px">Chỗ không đọc rõ trên scan</h3><ul class="ckl">${sc.unclear.map(t => `<li class="bad">⚠ ${esc(t)}</li>`).join('')}</ul>` : ''}
+    <div class="form" style="margin-top:10px"><label class="fl"><span>Người duyệt</span><input class="f" id="apw" value="${esc(me)}"></label></div>
+    <label class="ack"><input type="checkbox" id="apok"> Tôi đã đối chiếu từng con số, số hóa đơn, ngày tháng ở trên với bộ HSTT gốc (có chữ ký, đóng dấu) và xác nhận đúng</label>`,
+    foot:`<button class="btn" id="aprej" style="color:#b91c1c">${r0.prop ? 'Bỏ đề xuất sửa' : r0.scanNew ? 'Từ chối – xóa dòng' : 'Từ chối – xóa số liệu scan'}</button><span style="flex:1"></span><span class="mut" id="apfoot"></span><button class="btn" data-x>Để sau</button><button class="btn pri" id="apgo" disabled>Duyệt – đưa vào số liệu</button>`});
+  const el = m.el, N = H.N;
+  const read = () => { const F = A.formData(A.$('#apf', el)), n = s => { const v = XC().parseNum(String(s || '')); return v === null ? '' : v; };
+    const o = {C:(F.C || '').trim(), D:(F.D || '').trim(), O:XC().parseInput(F.O || '', 'date'), AA:(F.AA || '').trim(), sheet:r.sheet, kind:r.kind};
+    if(tu) o.F = n(F.F); else { o.G = n(F.G); o.J = n(F.J); o.K = n(F.K); o.L = n(F.L); if(vnd){ const w = String(F.W || '').trim(); o.W = w === '' ? '' : (parseFloat(w.replace(',', '.')) || 0) / (/%/.test(w) || parseFloat(w) >= 1 ? 100 : 1); } }
+    if(vnd && !tu){ o.S = String(F.S || '').replace(/\s*[-–]\s*/g, ' – ').trim(); const d = XC().parseInput(F.inv || '', 'date'); if(isIso(d)){ const [y, mo, dd] = d.split('-').map(Number); o.T = dd; o.U = mo; o.V = y; } else { o.T = o.U = o.V = ''; } }
+    return o; };
+  const paint = () => {
+    const v = read(), c = H.calc({...r0, ...v, pend:false, R:'', Q:''}, g), miss = missing(v);
+    A.$('#apc', el).innerHTML = tu ? `<div>Đề nghị tạm ứng</div><div><b>${esc(XC().fmtNum(N(c.N)))}</b></div>` : `<div>Thuế GTGT (H)</div><div>${esc(XC().fmtNum(N(c.H)))}</div><div>Gồm thuế (I)</div><div>${esc(XC().fmtNum(N(c.I)))}</div><div>Đề nghị TT (N)</div><div><b>${esc(XC().fmtNum(N(c.N)))}</b></div><div>Hạn thanh toán (P)</div><div>${c.P ? esc(XC().fmtDate(c.P)) : '—'}</div>`;
+    const dupInv = vnd && !tu ? String(v.S || '').split(';').map(x => x.trim()).filter(Boolean).filter(x => A.list('hsttr').some(o => o.id !== id && String(o.S || '').split(';').some(y => alnumK(y) === alnumK(x)))) : [];
+    const warn = [...Object.entries(st).filter(([, s]) => s === 'bad').map(([k]) => `Ô ${k}: các lần đọc scan không khớp – đối chiếu kỹ`), ...dupInv.map(x => `Hóa đơn ${x} đã có ở dòng khác – có thể nộp trùng`)];
+    A.$('#apm', el).innerHTML = [...miss.map(t => `<li class="bad">✗ Thiếu: ${esc(t)}</li>`), ...warn.map(t => `<li class="bad">⚠ ${esc(t)}</li>`)].join('') || '<li class="ok">✓ Đủ thông tin bắt buộc</li>';
+    const nm = A.$('#apw', el).value.trim(), ok = A.$('#apok', el).checked;
+    A.$('#apgo', el).disabled = !!miss.length || !!dupInv.length || !ok || !nm;
+    A.$('#apfoot', el).textContent = miss.length ? `Còn thiếu ${miss.length} mục` : dupInv.length ? 'Hóa đơn trùng' : !ok ? 'Đánh dấu đã đối chiếu để duyệt' : '';
+  };
+  el.addEventListener('input', paint); el.addEventListener('change', paint); paint();
+  A.$('#apgo', el).onclick = async () => {
+    const v = read(); if(missing(v).length) return; delete v.sheet; delete v.kind;
+    const nm = A.$('#apw', el).value.trim(), at = new Date().toISOString(), label = `${g.B || g.C} – ${v.C}`;
+    try{
+      await A.patch('hsttr', id, {...v, pend:false, prop:null, appr:{by:nm, at, from:r0.pendBy || ''}});
+      const logs = Object.entries(v).filter(([k, val]) => String(r0[k] ?? '') !== String(val ?? '')).map(([k, val]) => ({at, who:nm, sheet:r.sheet, path:'hsttr/' + id, field:k, cell:k, label, old:r0[k] ?? '', new:val, src:'approve'}));
+      logs.push({at, who:nm, sheet:r.sheet, path:'hsttr/' + id, field:'(duyệt)', cell:'', label, old:'Chờ duyệt', new:`Đã duyệt – đưa vào số liệu (người nạp: ${r0.pendBy || '—'})`, src:'approve'});
+      if(A.db.setMany) await A.db.setMany(logs.map(l => ({path:'hsttlog/' + A.uid(), data:{...l, updatedAt:at}}))); else for(const l of logs) await A.save('hsttlog', null, l);
+      m.close(); A.toast(`Đã duyệt ${label}. Số liệu đã được tính vào bảng và các trang liên quan.`, 4000);
+    }catch(e){ A.toast('Không ghi được: ' + (e.message || e)); }
+  };
+  A.$('#aprej', el).onclick = async () => {
+    const nm = A.$('#apw', el).value.trim() || me, at = new Date().toISOString(), label = `${g.B || g.C} – ${r0.C || ''}`;
+    if(!(await A.confirm(r0.prop ? 'Bỏ đề xuất sửa từ scan? Số liệu hiện có giữ nguyên.' : r0.scanNew ? 'Xóa dòng nạp từ scan này? Có thể khôi phục từ Lịch sử chỉnh sửa.' : 'Xóa các số liệu đã nạp từ scan ở dòng này?', 'Từ chối'))) return;
+    try{
+      if(r0.prop) await A.patch('hsttr', id, {prop:null});
+      else if(r0.scanNew){ await A.del('hsttr', id); await A.save('hsttlog', null, {at, who:nm, sheet:r0.sheet, path:'hsttr/' + id, field:'(dòng)', cell:'', label, old:JSON.stringify(A.strip(r0)), new:'Từ chối – xóa dòng nạp từ scan', src:'delete'}); }
+      else await A.patch('hsttr', id, {pend:false, G:'', J:'', K:'', L:'', F:'', S:'', T:'', U:'', V:'', O:'', AA:'', scan:null});
+      if(!r0.scanNew || r0.prop) await A.save('hsttlog', null, {at, who:nm, sheet:r0.sheet, path:'hsttr/' + id, field:'(từ chối)', cell:'', label, old:'Chờ duyệt', new:'Từ chối số liệu nạp từ scan', src:'reject'});
+      m.close(); A.toast('Đã từ chối.');
+    }catch(e){ A.toast('Không ghi được: ' + (e.message || e)); }
+  };
+};
+const alnumK = s => String(s || '').toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, '').replace(/^(\D*)0+/, '$1').replace(/(\D)0+(?=\d)/g, '$1');
+function pendBar(){
+  if(S.sheet === 'log') return '';
+  const L = pendList(); if(!L.length) return '';
+  return `<div class="pendbar"><b>⏳ ${L.length} HSTT nạp từ scan đang chờ duyệt</b> – chưa tính vào tổng, hạn thanh toán, cảnh báo và các trang khác cho tới khi có người đối chiếu với bản gốc và duyệt:
+    ${L.map(r => { const g = A.byId('hsttg', r.g); return `<button class="btn sm" data-apr="${esc(r.id)}">${esc((g.B || g.C || '') + ' – ' + (r.C || ''))}${r.prop ? ' (đề xuất sửa)' : ''} · Duyệt…</button>`; }).join(' ')}</div>`;
+}
+
+
 /* ---------------- writes + history ---------------- */
 async function writeMany(list, src = 'edit'){
   // list: [{col, id, field, value, old, label, cell}]
@@ -96,7 +191,7 @@ function payModel(sheet){
   const groups = H.groups(sheet);
   groups.forEach(g => {
     if(S.g && S.g !== g.id) return;
-    const R = H.rows(g.id).map(r => ({r, c:H.calc(r, g)}));
+    const R = H.rows(g.id, true).map(r => ({r, c:H.calc(r, g)}));
     const gtxt = [g.B, g.C, g.D, g.Y].join(' ').toLowerCase();
     let vis = R.filter(({r, c}) => {
       if(q && !gtxt.includes(q) && ![r.C, r.D, r.Y, r.S, r.AA, r.T].join(' ').toLowerCase().includes(q)) return false;
@@ -108,11 +203,11 @@ function payModel(sheet){
         if(S.st === 'unpaid' && !unpaid) return false;
         if(S.st === 'paid' && c.st !== 'paid') return false; }
       return true; });
-    const allPaid = R.length && R.every(({c}) => !c.st || c.st === 'paid');
+    const allPaid = R.length && R.every(({c}) => !c.st || c.st === 'paid') ;
     if((q || S.st) && !vis.length && !(q && gtxt.includes(q) && !S.st)) return;
     if(S.hideDone && allPaid && !q && !S.st) return;
     const sub = {}; sumKeys.forEach(k => sub[k] = 0);
-    vis.forEach(({r, c}) => sumKeys.forEach(k => { const v = (usd ? (k === 'O' ? c.O : r[k]) : (['H', 'I', 'N'].includes(k) ? c[k] : r[k])); sub[k] += H.N(v); }));
+    vis.filter(({r}) => !r.pend).forEach(({r, c}) => sumKeys.forEach(k => { const v = (usd ? (k === 'O' ? c.O : r[k]) : (['H', 'I', 'N'].includes(k) ? c[k] : r[k])); sub[k] += H.N(v); }));
     sumKeys.forEach(k => tot[k] += sub[k]);
     rows.push({t:'grp', g, sub, R, fold:A.ls.get('hstt.fold', {})[g.id]});
     rows.push({t:'rate', g});
@@ -185,7 +280,7 @@ function cell(model, row, k, ctx){
     }
     if(row.sub[k] !== undefined) return {v:row.sub[k], d:show(row.sub[k], 'num'), cls:'n b', f:`=SUBTOTAL(9, các đợt của HĐ)`};
     if(k === (usd ? 'V' : 'AB')){ const c = groupChecks(g, row); return {d:c.text, tip:c.tip, cls:c.bad ? 'warn' : 'mut2'}; }
-    if(k === (usd ? 'S' : 'X')){ const n = row.R.length, p = row.R.filter(x => x.c.st === 'paid').length, o = row.R.filter(x => x.c.st === 'over').length; return {d:n ? `${p}/${n} đợt đã TT${o ? ` · ${o} quá hạn` : ''}` : '', cls:o ? 'bad' : 'mut2'}; }
+    if(k === (usd ? 'S' : 'X')){ const pd = row.R.filter(x => x.r.pend).length, n = row.R.length - pd, p = row.R.filter(x => x.c.st === 'paid').length, o = row.R.filter(x => x.c.st === 'over').length; return {d:n || pd ? `${p}/${n} đợt đã TT${o ? ` · ${o} quá hạn` : ''}${pd ? ` · ${pd} chờ duyệt` : ''}` : '', cls:o ? 'bad' : pd ? 'warn' : 'mut2'}; }
     return {d:''};
   }
   if(row.t === 'rate'){
@@ -272,6 +367,7 @@ function render(box){
   box.innerHTML = `<div class="vhead"><div><h1>Theo dõi HSTT nhà thầu phụ</h1><p>Bố cục như file Excel <i>${esc(META.source)}</i>: sửa trực tiếp trong ô, công thức tự tính (VAT, đề nghị TT, hạn TT theo ngày lịch / ngày làm việc / lùi ngày nghỉ, tình trạng). Mọi chỉnh sửa đều được ghi lịch sử.</p></div><span class="sp"></span>
     <button class="btn pri" id="scan">⬆ Nạp HSTT (bản scan)</button><button class="btn" id="xls">Xuất Excel</button></div>
     <div class="kpis hk">${kp.map(k => `<button class="kpi ${k.cls} ${S.st === k.st ? 'on' : ''}" data-st="${k.st}"><b>${k.n}</b><span>${esc(k.t)}</span><small>${esc(k.sub)}</small></button>`).join('')}</div>
+    ${pendBar()}
     <div class="xbar">${isHist ? '' : `<span class="nbx" id="nbx">${esc(addr())}</span><span class="fxl">fx</span><input class="fxi" id="fxi" spellcheck="false" autocomplete="off"><button class="btn sm ghost" id="hc" title="Lịch sử của ô đang chọn">🕘 Lịch sử ô</button>`}</div>
     <div class="xtools">${isHist ? histTools() : `<input class="f sm" id="q" placeholder="Tìm trong sheet…" value="${esc(S.q)}">
       ${model.kind === 'pay' ? `<select class="f sm" id="gsel"><option value="">Tất cả hợp đồng</option>${H.groups(S.sheet).map(g => `<option value="${esc(g.id)}" ${S.g === g.id ? 'selected' : ''}>${esc((g.B || '') + ' – ' + (g.C || ''))}</option>`).join('')}</select>
@@ -288,7 +384,7 @@ function render(box){
 function kpis(){
   const out = {over:[0, 0], soon:[0, 0], unconf:[0, 0], appr:[0, 0], unpaid:[0, 0]}, today = A.today();
   A.list('hsttr').forEach(r => { const g = A.byId('hsttg', r.g); if(!g) return; const c = H.calc(r, g), v = H.N(r.sheet === 'usd' ? c.O : c.N), due = r.sheet === 'usd' ? c.Q : c.P;
-    if(!c.st) return; const add = k => { out[k][0]++; out[k][1] += r.sheet === 'usd' ? 0 : v; };
+    if(!c.st || c.st === 'pend') return; const add = k => { out[k][0]++; out[k][1] += r.sheet === 'usd' ? 0 : v; };
     if(c.st === 'over') add('over'); if(c.st !== 'paid' && c.st !== 'over' && due && A.diff(today, due) <= 7) add('soon');
     if(c.st === 'unconf') add('unconf'); if(c.st === 'appr') add('appr'); if(c.st !== 'paid') add('unpaid'); });
   const f = v => XC() ? XC().fmtNum(v) + ' đ' : '';
@@ -659,6 +755,7 @@ let repaint = () => {};
 function bind(box){
   A.$$('[data-sheet]', box).forEach(b => b.onclick = () => { S.sheet = b.dataset.sheet; A.ls.set('hstt.sheet', S.sheet); S.q = ''; sel = {r:1, c:2}; anchor = null; repaint(); });
   A.$$('.kpi[data-st]', box).forEach(b => b.onclick = () => { S.st = S.st === b.dataset.st ? '' : b.dataset.st; if(!['vnd', 'usd'].includes(S.sheet)){ S.sheet = 'vnd'; A.ls.set('hstt.sheet', 'vnd'); } sel = {r:1, c:2}; repaint(); });
+  box.querySelectorAll('[data-apr]').forEach(b => b.onclick = () => A.hsttApprove(b.dataset.apr));
   A.$('#scan', box).onclick = async () => { try{ await A.script(src('assets/hstt-scan.js')); A.hsttScan({sheet:S.sheet === 'usd' ? 'usd' : 'vnd'}); }catch(e){ A.toast('Không tải được bộ đọc scan: ' + e.message); } };
   A.$('#xls', box).onclick = () => exportXlsx().catch(e => A.toast('Không xuất được: ' + e.message));
   if(S.sheet === 'log'){

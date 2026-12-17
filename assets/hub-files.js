@@ -224,7 +224,10 @@ A.addFromFile = ({title, kind, def, folder, onFields, manual, accept, existing})
 A.markFilled = (box, found, info) => {
   if(!box) return; (found || []).forEach(k => { const el = box.querySelector(`[name="${k}"]`); if(el) el.classList.add('auto'); });
   const f = box.querySelector('.form') || box; const n = (found || []).length;
-  f.insertAdjacentHTML('afterbegin', `<div class="alert soon w3 autoinfo" style="background:var(--teal2);border-color:var(--teal)"><div>${n ? `Web đã đọc file và điền sẵn <b>${n}</b> mục (ô tô xanh). Kiểm tra lại rồi bấm Lưu.` : 'Web chưa đọc được thông tin nào từ file – hãy điền tay.'}${(info.notes || []).length ? '<br><small>' + info.notes.map(esc).join('<br>') + '</small>' : ''}</div></div>`);
+  f.insertAdjacentHTML('afterbegin', `<div class="alert soon w3 autoinfo" style="background:var(--teal2);border-color:var(--teal)"><div>${n ? `Web đã đọc file và điền sẵn <b>${n}</b> mục (ô tô xanh). Kiểm tra lại rồi bấm Lưu.` : 'Web chưa đọc được thông tin nào từ file – hãy điền tay.'}${(info.notes || []).length ? '<br><small>' + info.notes.map(esc).join('<br>') + '</small>' : ''}${n ? '<label class="ack" style="margin-top:8px"><input type="checkbox" data-vck> Tôi đã đối chiếu từng ô tô xanh với file gốc (số, ngày, tên, giá trị) và sửa chỗ sai</label>' : ''}</div></div>`);
+  /* data read from a file is not saved until a person confirms they compared it with the original */
+  const md = box.closest('.modal') || box, ok = md.querySelector('[data-ok]'), ck = f.querySelector('[data-vck]');
+  if(ok && ck){ ok.disabled = true; ok.title = 'Đánh dấu đã đối chiếu với file gốc trước khi lưu'; ck.onchange = () => { ok.disabled = !ck.checked; }; }
 };
 /* nút “Thêm” của mọi bảng đăng ký: mở hộp thêm bằng file trước */
 A.regAdd = (col, fixed) => {
